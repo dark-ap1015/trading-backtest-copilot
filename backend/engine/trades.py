@@ -41,6 +41,7 @@ class TradeRules(BaseModel):
     risk_cents: int | None = Field(default=None, gt=0)  # size each trade to risk about this much
     max_trades_per_day: int | None = Field(default=None, gt=0)
     breakeven_after: int | None = Field(default=None, gt=0)
+    breakeven_after_r: float | None = Field(default=None, gt=0)  # as a multiple of the first risk
     trail_distance: int | None = Field(default=None, gt=0)
     trail_after: int = Field(default=0, ge=0)
     flat_by_et: time | None = None
@@ -49,6 +50,8 @@ class TradeRules(BaseModel):
     def _one_size(self):
         if (self.contracts is None) == (self.risk_cents is None):
             raise ValueError("Choose either a number of contracts or an amount to risk")
+        if self.breakeven_after and self.breakeven_after_r:
+            raise ValueError("Choose one breakeven rule")
         if self.flat_by_et and self.flat_by_et > time(17):
             raise ValueError("The flat time must be 17:00 ET or earlier")
         return self
@@ -205,6 +208,9 @@ def build_trades(
 
         path: list[tuple[pd.Timestamp, int, bool]] = []
         best = entry
+        breakeven = rules.breakeven_after
+        if rules.breakeven_after_r:
+            breakeven = int(np.ceil(rules.breakeven_after_r * (entry - stop)))
         end = day_end[day]
         j = i
         while True:
@@ -247,7 +253,7 @@ def build_trades(
 
             # Stops move at the end of the minute, so they first count on the next bar.
             best = max(best, high)
-            if rules.breakeven_after and best - entry >= rules.breakeven_after:
+            if breakeven and best - entry >= breakeven:
                 stop = max(stop, entry)
             if rules.trail_distance and best - entry >= rules.trail_after:
                 stop = max(stop, best - rules.trail_distance)

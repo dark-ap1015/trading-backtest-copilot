@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, JSON, false
+from sqlalchemy import JSON, DateTime, ForeignKey, Text, false
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from datetime import datetime, timezone
 from backend.db import Base
@@ -40,3 +40,53 @@ class Backtest(Base):
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc))
 
     user: Mapped["User"] = relationship(back_populates="backtests")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class StrategyDraft(Base):
+    """One reading of a strategy description, before the user confirms it."""
+
+    __tablename__ = "strategy_drafts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    description: Mapped[str] = mapped_column(Text)
+    result: Mapped[dict | None] = mapped_column(JSON)  # empty when the reading failed
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Run(Base):
+    """One backtest of a confirmed strategy, with everything needed to repeat it."""
+
+    __tablename__ = "runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("runs.id"))  # set on a final check
+    kind: Mapped[str] = mapped_column()  # test or final_check
+
+    description: Mapped[str] = mapped_column(Text)
+    spec: Mapped[dict] = mapped_column(JSON)
+    profile: Mapped[dict] = mapped_column(JSON)
+    costs: Mapped[dict] = mapped_column(JSON)
+    period: Mapped[dict | None] = mapped_column(JSON)
+
+    status: Mapped[str] = mapped_column()  # queued, running, done or failed
+    stage: Mapped[str | None] = mapped_column()
+    error: Mapped[str | None] = mapped_column(Text)
+    code: Mapped[str | None] = mapped_column(Text)
+    result: Mapped[dict | None] = mapped_column(JSON)
+    review: Mapped[dict | None] = mapped_column(JSON)
+
+    engine_version: Mapped[str | None] = mapped_column()
+    data_version: Mapped[str | None] = mapped_column()
+    data_source: Mapped[str] = mapped_column()
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
