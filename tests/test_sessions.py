@@ -55,7 +55,7 @@ def test_early_close_after_thanksgiving():
     session = day("2024-11-29")
     assert session["early_close"]
     assert session["stocks_open"]
-    assert session["rth_close"] == session["close"] == utc("2024-11-29 18:00")
+    assert session["rth_close"] == session["close"] == utc("2024-11-29 18:15")
     assert not day("2024-12-02")["early_close"]
 
 
@@ -69,6 +69,17 @@ def test_a_day_that_shuts_before_the_stock_open_has_no_regular_hours():
     good_friday = day("2023-04-07")
     assert pd.isna(good_friday["rth_open"])
     assert good_friday["early_close"]
+
+
+def test_national_day_of_mourning_2025_was_a_short_session():
+    mourning = day("2025-01-09")
+    assert (mourning["open"], mourning["close"]) == (utc("2025-01-08 23:00"), utc("2025-01-09 14:30"))
+    assert mourning["early_close"]
+    assert not mourning["stocks_open"]
+    assert pd.isna(mourning["rth_open"])
+    assert trading_day_of("2025-01-09 09:29", "2025-01-08", "2025-01-10") == "2025-01-09"
+    assert trading_day_of("2025-01-09 09:30", "2025-01-08", "2025-01-10") is None
+    assert trading_day_of("2025-01-09 18:00", "2025-01-08", "2025-01-10") == "2025-01-10"
 
 
 def test_the_old_afternoon_pause():

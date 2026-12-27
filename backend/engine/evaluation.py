@@ -15,7 +15,7 @@ from backend.engine.contracts import Contract
 from backend.engine.profiles import PropProfile
 from backend.engine.trades import Costs, Order, Trade, TradeList, TradeRules, build_trades, net_cents
 
-ENGINE_VERSION = "1"  # raise this whenever a change could alter any result
+ENGINE_VERSION = "3"  # raise this whenever a change could alter any result
 
 Status = Literal["passed", "failed", "unfinished"]
 MIN_TRADES = 100

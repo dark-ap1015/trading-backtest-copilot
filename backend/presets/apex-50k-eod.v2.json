@@ -1,0 +1,26 @@
+{
+  "id": "apex-50k-eod",
+  "version": 2,
+  "account_size": 50000,
+  "profit_target": 3000,
+  "max_drawdown": 2000,
+  "firm": "Apex Trader Funding",
+  "label": "Apex 50K evaluation, end-of-day drawdown",
+  "drawdown_mode": "eod_trailing",
+  "drawdown_lock_balance": 53000,
+  "daily_loss_limit": 1000,
+  "daily_loss_action": "stop_for_day",
+  "consistency_pct": null,
+  "min_trading_days": 0,
+  "max_calendar_days": 30,
+  "max_minis": 6,
+  "max_micros": null,
+  "flat_by_et": null,
+  "source_url": "https://apextraderfunding.com/help-center/eod-trailing-drawdown-accounts/eod-evaluations/",
+  "notes": [
+    "Profit target, drawdown, contract and 30-day limits come from Apex's evaluation page, as copied by the owner in December 2026.",
+    "That page does not mention the $53,000 lock or what happens at the daily loss limit. Both still come from search summaries.",
+    "The micro contract limit and the time positions must be closed are not on that page."
+  ],
+  "verified_on": null
+}

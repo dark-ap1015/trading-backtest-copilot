@@ -14,10 +14,34 @@ _RTH_OPEN = pd.Timedelta(hours=9, minutes=30)
 _RTH_CLOSE = pd.Timedelta(hours=16)
 _FULL_CLOSE = pd.Timedelta(hours=17)
 
+# Sessions the calendar library has wrong: trading day -> (open, close) in Eastern time.
+# 2025-01-09, National Day of Mourning: the library shows it closed, but CME equity futures
+# traded overnight and shut at 08:30 CT.
+_SHORT_SESSIONS = {"2025-01-09": ("2025-01-08 18:00", "2025-01-09 09:30")}
+# Early closes at 13:15 ET that the library puts at 13:00: the day after Thanksgiving, Christmas Eve
+# and the day before Independence Day. Imported Databento bars show trading until 13:14.
+# 2026-12-24 is listed by the same pattern; the first download stopped at 13:00 that day.
+_CLOSES_1315 = (
+    "2022-11-25", "2023-07-03", "2023-11-24", "2024-07-03", "2024-11-29", "2024-12-24",
+    "2025-07-03", "2025-11-28", "2025-12-24", "2026-11-27", "2026-12-24",
+)  # fmt: skip
+
 
 @lru_cache(maxsize=32)
 def _schedule(start: str, end: str) -> pd.DataFrame:
     raw = mcal.get_calendar("CME_Equity").schedule(start, end, market_times="all")
+    for day, hours in _SHORT_SESSIONS.items():
+        if start <= day <= end:
+            opens, closes = (pd.Timestamp(t, tz=EASTERN).tz_convert("UTC") for t in hours)
+            # Equal break times mean there was no pause.
+            raw.loc[pd.Timestamp(day), ["market_open", "market_close", "break_start", "break_end"]] = [
+                opens, closes, closes, closes,
+            ]  # fmt: skip
+    for day in _CLOSES_1315:
+        if start <= day <= end:
+            closes = pd.Timestamp(f"{day} 13:15", tz=EASTERN).tz_convert("UTC")
+            raw.loc[pd.Timestamp(day), ["market_close", "break_start", "break_end"]] = closes
+    raw = raw.sort_index()
     days = raw.index
     midnight = days.tz_localize(EASTERN)
 

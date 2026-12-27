@@ -103,10 +103,10 @@ def test_forced_flat_uses_the_earliest_time(mine, firm, expected):
 
 
 def test_early_close_beats_the_firms_flat_time():
-    day = "2024-07-03"  # closes at 13:00 ET
-    bars = make_bars({}, day, end="12:59")
+    day = "2024-07-03"  # closes at 13:15 ET
+    bars = make_bars({}, day, end="13:14")
     t = build_trades(bars, signal(day=day), ES, ONE, FREE, 5, time(16, 10)).trades[0]
-    assert (t.exit_reason, t.exit_time) == ("flat", et("12:59", day))
+    assert (t.exit_reason, t.exit_time) == ("flat", et("13:14", day))
 
 
 def test_breakeven_stop_starts_on_the_next_bar():
