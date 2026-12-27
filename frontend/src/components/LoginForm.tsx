@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { apiUrl } from "../config/api"
 
 interface LoginFormProps {
   onSuccess: () => void
@@ -13,7 +14,7 @@ export default function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProp
   async function handleSubmit() {
     setError(null)
     try {
-      const res = await fetch("http://localhost:8000/auth/login", {
+      const res = await fetch(apiUrl("/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",   // REQUIRED to send/receive session cookie

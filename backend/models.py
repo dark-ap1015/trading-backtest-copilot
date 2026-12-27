@@ -1,4 +1,4 @@
-from sqlalchemy import String, DateTime, ForeignKey, JSON
+from sqlalchemy import ForeignKey, JSON
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from datetime import datetime, timezone
 from backend.db import Base

@@ -1,1 +1,93 @@
-# trading-backtest-copilot
+# Trading Backtest Copilot
+
+Describe a trading strategy in plain English and get a backtest with an AI explanation.
+The project is being refocused on futures prop firm evaluations. The plan is in [CLAUDE.md](CLAUDE.md).
+
+## What you need
+
+- Python 3.11 or newer
+- Node.js 24.15 or newer (22.22.2+ also works)
+- PostgreSQL, running
+- API keys for [Anthropic](https://platform.claude.com) and [E2B](https://e2b.dev) to run backtests. You can open the
+  site without them. Alpaca keys are only needed for intraday stock strategies.
+
+## Set up (first time)
+
+Run these from the project root.
+
+1. Create a virtual environment and install the backend:
+
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements-dev.txt
+   ```
+
+2. Create your settings file, then open `.env` and fill it in:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Create the database and its tables:
+
+   ```bash
+   createdb backtest_copilot
+   alembic upgrade head
+   ```
+
+4. Install the frontend:
+
+   ```bash
+   cd frontend && npm install
+   ```
+
+## Run
+
+Use two terminals, both starting in the project root.
+
+```bash
+source .venv/bin/activate
+uvicorn backend.api:app --reload --port 8000
+```
+
+```bash
+cd frontend && npm run dev
+```
+
+Open http://localhost:5173.
+
+## Update an existing copy
+
+After pulling changes, with the virtual environment active:
+
+```bash
+pip install -r requirements-dev.txt
+alembic upgrade head
+cd frontend && npm install
+```
+
+`alembic upgrade head` is safe on a database made before migrations were added. It keeps your accounts and backtests.
+
+## Check your changes
+
+```bash
+pytest
+ruff check .
+```
+
+```bash
+cd frontend
+npm test
+npm run typecheck
+npm run lint
+```
+
+Tests use a temporary database and fake keys. They never touch your real data or call paid services.
+
+## Change the database
+
+1. Edit `backend/models.py`.
+2. Run `alembic revision --autogenerate -m "describe the change"`.
+3. Read the new file in `migrations/versions/` before running it.
+4. Run `alembic upgrade head`.

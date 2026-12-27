@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { apiUrl } from "../config/api"
 
 interface SignupFormProps {
   onSuccess: () => void
@@ -14,7 +15,7 @@ export default function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormPro
   async function handleSubmit() {
     setError(null)
     try {
-        const res = await fetch("http://localhost:8000/auth/signup", {
+        const res = await fetch(apiUrl("/auth/signup"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -31,13 +32,13 @@ export default function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormPro
     }
     }
 
-    function extractErrorMessage(err: any): string {
+    function extractErrorMessage(err: { detail?: string | { msg: string }[] }): string {
     if (typeof err.detail === "string") {
         return err.detail
     }
     if (Array.isArray(err.detail) && err.detail.length > 0) {
         // FastAPI/Pydantic validation error format
-        return err.detail.map((d: any) => d.msg).join(", ")
+        return err.detail.map((d) => d.msg).join(", ")
     }
     return "Signup failed"
     }

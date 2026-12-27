@@ -1,6 +1,7 @@
 // frontend/src/components/CorrelationView.tsx
 
 import { useState, useEffect, useRef } from "react"
+import { apiUrl } from "../config/api"
 import CorrelationHeatmap from "./CorrelationHeatmap"
 
 interface Ticker {
@@ -42,7 +43,7 @@ export default function CorrelationView({ onBack }: CorrelationViewProps) {
     debounceRef.current = setTimeout(async () => {
       if (!query.trim()) { setSuggestions([]); return }
       const res = await fetch(
-        `http://localhost:8000/tickers/search?q=${encodeURIComponent(query)}&limit=8`,
+        apiUrl(`/tickers/search?q=${encodeURIComponent(query)}&limit=8`),
         { credentials: "include" }
       )
       const data = await res.json()
@@ -67,7 +68,7 @@ export default function CorrelationView({ onBack }: CorrelationViewProps) {
     setError(null)
     setResult(null)
     try {
-      const res = await fetch("http://localhost:8000/correlation", {
+      const res = await fetch(apiUrl("/correlation"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
