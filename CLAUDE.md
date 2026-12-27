@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is approved. 4 is built, works with the real services, and is awaiting owner approval. Next: 5
+- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is approved. 4 is approved. Next: 5
 
 ---
 
