@@ -1,10 +1,9 @@
-import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://localhost/backtest_copilot")
+from backend.settings import settings
 
-engine = create_engine(DATABASE_URL)
+engine = create_engine(settings.sqlalchemy_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 

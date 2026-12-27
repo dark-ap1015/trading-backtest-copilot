@@ -1,19 +1,23 @@
-from passlib.context import CryptContext
+import bcrypt
 from sqlalchemy.orm import Session
 from backend.models import User
 
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# bcrypt only reads the first 72 bytes of a password.
+_BCRYPT_MAX_BYTES = 72
+
+
+def _password_bytes(password: str) -> bytes:
+    # Drops a character split at the limit. Existing hashes were made this way, so keep it.
+    return password.encode("utf-8")[:_BCRYPT_MAX_BYTES].decode("utf-8", errors="ignore").encode("utf-8")
 
 
 def hash_password(password: str) -> str:
-    truncated = password.encode("utf-8")[:72].decode("utf-8", errors="ignore")
-    return pwd_context.hash(truncated)
+    return bcrypt.hashpw(_password_bytes(password), bcrypt.gensalt()).decode("ascii")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    truncated = plain_password.encode("utf-8")[:72].decode("utf-8", errors="ignore")
-    return pwd_context.verify(truncated, hashed_password)
+    return bcrypt.checkpw(_password_bytes(plain_password), hashed_password.encode("ascii"))
 
 
 def get_user_by_username(db: Session, username: str) -> User | None:

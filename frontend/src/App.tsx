@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react"
+import { apiUrl } from "./config/api"
 import LoginForm from "./components/LoginForm"
 import SignupForm from "./components/SignupForm"
 import StrategyForm from "./components/StrategyForm"
-import ResultsView from "./components/ResultsView"
+import ResultsView, { type BacktestResults } from "./components/ResultsView"
 import HistoryPanel from "./components/HistoryPanel"
 import CorrelationView from "./components/CorrelationView"
 
@@ -19,12 +20,12 @@ interface FormData {
 export default function App() {
   const [authPhase, setAuthPhase] = useState<AuthPhase>("checking")
   const [appPhase, setAppPhase] = useState<AppPhase>("form")
-  const [results, setResults] = useState<any>(null)
+  const [results, setResults] = useState<BacktestResults | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
 
   useEffect(() => {
-    fetch("http://localhost:8000/auth/me", { credentials: "include" })
+    fetch(apiUrl("/auth/me"), { credentials: "include" })
       .then((res) => {
         if (res.ok) setAuthPhase("authed")
         else setAuthPhase("login")
@@ -37,7 +38,7 @@ export default function App() {
     setError(null)
 
     try {
-      const res = await fetch("http://localhost:8000/backtest", {
+      const res = await fetch(apiUrl("/backtest"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -62,7 +63,7 @@ export default function App() {
     setHistoryOpen(false)
     setAppPhase("loading")
     try {
-      const res = await fetch(`http://localhost:8000/backtest/${id}`, {
+      const res = await fetch(apiUrl(`/backtest/${id}`), {
         credentials: "include",
       })
       if (!res.ok) {
@@ -191,7 +192,7 @@ export default function App() {
         <StrategyForm onSubmit={handleSubmit} error={error} />
       )}
       {appPhase === "loading" && <LoadingScreen />}
-      {appPhase === "results" && (
+      {appPhase === "results" && results && (
         <ResultsView results={results} onReset={handleReset} />
       )}
       {appPhase === "correlation" && (

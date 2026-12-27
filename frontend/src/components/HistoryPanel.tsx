@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { apiUrl } from "../config/api"
 
 interface HistoryItem {
   id: number
@@ -18,7 +19,7 @@ export default function HistoryPanel({ onSelect }: HistoryPanelProps) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch("http://localhost:8000/backtest/history", { credentials: "include" })
+    fetch(apiUrl("/backtest/history"), { credentials: "include" })
       .then((res) => res.json())
       .then((data) => setHistory(data))
       .finally(() => setLoading(false))

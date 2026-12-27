@@ -32,7 +32,7 @@ interface Trade {
   [key: string]: string
 }
 
-interface BacktestResults {
+export interface BacktestResults {
   stats: string
   explanation: string
   equity_curve: EquityPoint[]
@@ -199,10 +199,10 @@ export default function ResultsView({ results, onReset }: ResultsViewProps) {
               <Tooltip
                 contentStyle={{ background: "#0f172a", border: "1px solid #334155" }}
                 labelStyle={{ color: "#94a3b8" }}
-                formatter={((v: number | string | readonly (string | number)[] | undefined) => {
-                  if (v === undefined) return ["—", "Portfolio Value"]
-                  return [`$${Number(v).toLocaleString()}`, "Portfolio Value"]
-                }) as any}
+                formatter={(v) => [
+                  v === undefined ? "—" : `$${Number(v).toLocaleString()}`,
+                  "Portfolio Value",
+                ]}
                 labelFormatter={(d: unknown) => {
                   if (typeof d === "string") return d.slice(0, 10)
                   return String(d)

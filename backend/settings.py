@@ -1,0 +1,57 @@
+"""Application settings, read from environment variables (see .env.example)."""
+
+import logging
+import secrets
+from typing import Literal
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger("uvicorn.error")
+
+# This value was published in the repository, so it must never sign a session.
+_PUBLISHED_SECRET = "dev-secret-change-this"
+_MIN_SECRET_LENGTH = 32
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_ignore_empty=True)
+
+    environment: Literal["development", "test", "production"] = "development"
+    database_url: str = "postgresql://localhost/backtest_copilot"
+    session_secret: str = ""
+    cors_origins: str = "http://localhost:5173"
+
+    @model_validator(mode="after")
+    def _check_session_secret(self) -> "Settings":
+        if self.session_secret == _PUBLISHED_SECRET:
+            raise ValueError("SESSION_SECRET is a published example value. Generate a new one.")
+        if self.environment == "production":
+            if len(self.session_secret) < _MIN_SECRET_LENGTH:
+                raise ValueError(
+                    f"SESSION_SECRET must be at least {_MIN_SECRET_LENGTH} characters in production. "
+                    "Generate one with: openssl rand -hex 32"
+                )
+        elif not self.session_secret:
+            self.session_secret = secrets.token_hex(32)
+            logger.warning("SESSION_SECRET is not set. Users will be logged out on every restart.")
+        return self
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        """Name the installed Postgres driver, so plain postgresql:// URLs work."""
+        for prefix in ("postgresql://", "postgres://"):
+            if self.database_url.startswith(prefix):
+                return "postgresql+psycopg://" + self.database_url.removeprefix(prefix)
+        return self.database_url
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.environment == "production"
+
+
+settings = Settings()

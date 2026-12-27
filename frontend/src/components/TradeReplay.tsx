@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { apiUrl } from "../config/api"
 
 interface Trade {
   [key: string]: string
@@ -36,11 +37,13 @@ export default function TradeReplay({ trades, strategy, ticker }: TradeReplayPro
   async function fetchCommentary() {
     setLoadingCommentary(true)
     try {
-      const res = await fetch("http://localhost:8000/trade-commentary", {
+      const res = await fetch(apiUrl("/trade-commentary"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ strategy, ticker, trade }),
       })
+      if (!res.ok) throw new Error("Commentary request failed")
       const data = await res.json()
       setCommentary(data.commentary)
     } catch {

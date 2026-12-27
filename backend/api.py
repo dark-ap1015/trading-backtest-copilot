@@ -1,4 +1,3 @@
-from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -7,9 +6,8 @@ from sqlalchemy import and_
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 
-import os
-
-from backend.db import get_db, engine, Base
+from backend.db import get_db
+from backend.settings import settings
 from backend.models import User, Backtest
 from backend.auth import create_user, get_user_by_username, get_user_by_email, verify_password
 
@@ -18,23 +16,19 @@ from backend.data import fetch_data
 from backend.backtest import generate_code, run_code
 from backend.explainer import explain_results, explain_trade
 
-Base.metadata.create_all(bind=engine)
-
-load_dotenv()
-
 app = FastAPI()
 
 app.add_middleware(
     SessionMiddleware,
-    secret_key=os.getenv("SESSION_SECRET", "dev-secret-change-this"),
+    secret_key=settings.session_secret,
     same_site="lax",
-    https_only=False,   # set to True once deployed behind HTTPS
+    https_only=settings.secure_cookies,
 )
 
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -243,7 +237,10 @@ class TradeCommentaryResponse(BaseModel):
 
 
 @app.post("/trade-commentary", response_model=TradeCommentaryResponse)
-async def trade_commentary(req: TradeCommentaryRequest):
+async def trade_commentary(
+    req: TradeCommentaryRequest,
+    user: User = Depends(get_current_user),
+):
     try:
         commentary = explain_trade(req.strategy, req.ticker, req.trade)
         return TradeCommentaryResponse(commentary=commentary)

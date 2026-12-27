@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 (not started)
+- **Current phase:** 0 is built and awaiting owner approval. Next: 1
 
 ---
 
@@ -78,8 +78,8 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | File | Does | Plan |
 |---|---|---|
 | `api.py` | All routes, auth, stdout parsing, ticker list, correlation | **Split** into routers; remove stdout parsing |
-| `auth.py` | bcrypt through Passlib | **Modify** |
-| `db.py` | SQLAlchemy engine; default Postgres URL | **Modify** (settings load order) |
+| `auth.py` | bcrypt password hashing, user lookup | **Modify** (email login in phase 1) |
+| `settings.py`, `db.py` | Settings from `.env`; SQLAlchemy engine | **Keep** |
 | `models.py` | `User`, `Backtest` | **Extend** using Alembic |
 | `classifier.py` | Claude picks timeframe and data source | **Replace** with the strategy parser |
 | `backtest.py` | Claude writes a full vectorbt script; E2B runs it | **Replace**; keep the E2B and retry ideas |
@@ -87,7 +87,7 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | `data.py` | yfinance and Alpaca | **Replace** with a futures data layer |
 | `prompts.py` | All prompts | **Rewrite** |
 
-**Frontend** (`frontend/`, React 19 + Vite, `.tsx` components, no TypeScript setup, all inline styles, no router)
+**Frontend** (`frontend/`, React 19 + Vite, TypeScript, all inline styles, no router)
 
 | File | Plan |
 |---|---|
@@ -99,20 +99,16 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | `CorrelationView.tsx`, `CorrelationHeatmap.tsx` | Remove from navigation; delete only after approval |
 
 ### Known problems to fix
-- `requirements.txt` lacks `fastapi`, `uvicorn`, `sqlalchemy`, a Postgres driver, `itsdangerous`, `email-validator`,
-  `alpaca-py`, `passlib` and `bcrypt`.
-- `load_dotenv()` runs after modules have already read the environment, so `.env` only works with `--env-file`.
-- `create_all()` cannot change existing tables.
-- `/trade-commentary` has no login check, so anyone could spend Anthropic credit.
 - `/backtest` and `/correlation` are `async` but make blocking calls, which freezes the server for other users.
 - `/correlation` reuses saved runs by ticker and dates but ignores the strategy.
 - Trade return looks 100x too small in the UI (a fraction shown as a percent).
 - Max drawdown is shown in green.
-- `http://localhost:8000` is hardcoded across the frontend, and the CORS origin is hardcoded in the backend.
 - There is no logout button. `<title>` is "frontend". The page has white edges from default body margins.
-- `SESSION_SECRET` falls back to a public default.
 - Each run executes `pip install` in a new E2B sandbox, which is slow.
-- There are no tests.
+- The backtest pipeline itself has no tests. Phase 0 covers settings, login, migrations and basic screens only.
+
+Fixed in phase 0: missing dependencies, `.env` loading order, `create_all()`, the open `/trade-commentary` route,
+hardcoded URLs and the public session secret.
 
 ---
 
@@ -423,13 +419,13 @@ simple background worker. On restart, mark interrupted runs as failed so none st
 | Status | Tool | Why |
 |---|---|---|
 | **Keep** | FastAPI, Pydantic, SQLAlchemy, Postgres, Anthropic, E2B, React, Vite | Already here and suitable. No need for Next.js or Supabase |
-| **Add now** | TypeScript config, `react-router`, Tailwind CSS v4, Fontsource | Type checking, real URLs, responsive and focus styles |
-| **Add now** | Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
+| **Add in phase 1** | `react-router`, Tailwind CSS v4, Fontsource | Real URLs, responsive and focus styles |
+| **Added** | TypeScript (kept below 6.1 until `typescript-eslint` supports newer), Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
 | **Add in phase 2** | `databento`, `pyarrow`, `pandas_market_calendars` | Futures data, Parquet files, exchange calendar |
 | **Add in phase 5** | `lightweight-charts` | Price and equity charts. Its licence requires TradingView attribution |
-| **Remove when unused** | `vectorbt`, `yfinance`, `alpaca-py`, `recharts`, `axios`, `passlib` | Replaced or already unused |
+| **Remove when unused** | `vectorbt`, `yfinance`, `alpaca-py`, `recharts` | Replaced by later phases |
 
-Passlib is no longer well matched to current `bcrypt`. Use `bcrypt` directly; existing password hashes stay valid.
+Passwords use `bcrypt` directly. Hashes made earlier through Passlib stay valid, and a test covers this.
 
 ### Accounts the owner needs
 - **Anthropic** and **E2B:** already in use.
@@ -505,16 +501,22 @@ owner prefers. Do not convert them: they used different maths.
 ## 14. Commands
 
 ```bash
-# Backend, from the repo root with the virtual environment active
-uvicorn backend.api:app --reload --port 8000 --env-file .env
+# From the repo root with the virtual environment active
+uvicorn backend.api:app --reload --port 8000
+alembic upgrade head                                    # apply database changes
+alembic revision --autogenerate -m "describe change"    # create one after editing models.py
+pytest
+ruff check .
 
-# Frontend
-cd frontend && npm run dev      # http://localhost:5173
-cd frontend && npm run build
-cd frontend && npm run lint     # currently checks .js/.jsx only; extend to .ts/.tsx in phase 0
+# From frontend/
+npm run dev          # http://localhost:5173
+npm test
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-Add the test, type-check and migration commands here in phase 0.
+Run all the checks before finishing any phase. First-time setup is in `README.md`.
 
 ---
 
