@@ -10,6 +10,8 @@ os.environ.update(
     ENVIRONMENT="test",
     DATABASE_URL=f"sqlite:///{Path(_tmp.name) / 'test.db'}",
     SESSION_SECRET="test-secret-" + "x" * 32,
+    DATA_DIR=str(Path(_tmp.name) / "data"),
+    DATABENTO_API_KEY="not-a-real-key",
     CORS_ORIGINS="http://localhost:5173",
     ANTHROPIC_API_KEY="not-a-real-key",
     E2B_API_KEY="not-a-real-key",

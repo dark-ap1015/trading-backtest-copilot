@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 is approved. 1 is built and awaiting owner approval. Next: 2
+- **Current phase:** 0 is approved. 1 is approved. 2 is built and awaiting owner approval. Next: 3
 
 ---
 
@@ -63,7 +63,7 @@ Never hardcode the name elsewhere in the frontend.
 - **Idea:** an equity line climbing in steps above a flat floor line. Two shapes only.
 - Deliver an SVG mark, a mark + wordmark lockup, a version for dark backgrounds, and a favicon.
 - It must be recognisable at 16px and work in one colour. No gradients, bulls, bears, rockets or candlesticks.
-- Show the owner 3 distinct options before finalising.
+- **Final:** "Open steps", chosen by the owner. Files are in `brand/`; the website uses `components/Logo.tsx`.
 
 ### Voice
 Direct, calm and specific, like a trader who has failed evaluations and learned from it. Short sentences.
@@ -84,8 +84,10 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | `classifier.py` | Claude picks timeframe and data source | **Replace** with the strategy parser |
 | `backtest.py` | Claude writes a full vectorbt script; E2B runs it | **Replace**; keep the E2B and retry ideas |
 | `explainer.py` | Results summary and single-trade commentary | **Refocus** on prop rules |
-| `data.py` | yfinance and Alpaca | **Replace** with a futures data layer |
+| `data.py` | yfinance and Alpaca, for the old backtester | **Remove** in phase 4; `market_data/` replaces it |
 | `prompts.py` | All prompts | **Rewrite** |
+| `engine/` | `contracts.py`, `sessions.py`, `bars.py` (longer bars, prior-day levels) | **Extend** in phase 3 |
+| `market_data/` | Databento importer, checks, Parquet storage, synthetic bars, command line | **Keep** |
 
 **Frontend** (`frontend/`, React 19 + Vite, TypeScript, Tailwind, react-router). Tokens and button styles are in `src/index.css`
 
@@ -94,7 +96,7 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | `App.tsx`, `session/` | Routes and login state. **Keep** |
 | `pages/Landing.tsx`, `AuthPage.tsx`, `LegalPage.tsx` | Built in phase 1. **Keep** |
 | `pages/Workspace.tsx` | The signed-in app; still the old flow. **Rebuild** in phase 5 |
-| `charts/` | Balance and floor chart, plus labelled sample numbers  |
+| `charts/` | Balance and floor chart, plus labelled sample numbers. **Keep** |
 | `StrategyForm.tsx` | Becomes the strategy builder |
 | `ResultsView.tsx`, `TradeReplay.tsx` | Rebuild in the new workspace |
 | `HistoryPanel.tsx` | **Keep** |
@@ -422,8 +424,7 @@ simple background worker. On restart, mark interrupted runs as failed so none st
 | Status | Tool | Why |
 |---|---|---|
 | **Keep** | FastAPI, Pydantic, SQLAlchemy, Postgres, Anthropic, E2B, React, Vite | Already here and suitable. No need for Next.js or Supabase |
-| **Added** | `react-router`, Tailwind CSS v4, Fontsource, TypeScript (kept below 6.1 until `typescript-eslint` supports newer), Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
-| **Add in phase 2** | `databento`, `pyarrow`, `pandas_market_calendars` | Futures data, Parquet files, exchange calendar |
+| **Added** | `databento`, `pyarrow`, `pandas_market_calendars` (futures data, Parquet files, exchange calendar), `react-router`, Tailwind CSS v4, Fontsource, TypeScript (kept below 6.1 until `typescript-eslint` supports newer), Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
 | **Add in phase 5** | `lightweight-charts` | Price and equity charts. Its licence requires TradingView attribution |
 | **Remove when unused** | `vectorbt`, `yfinance`, `alpaca-py`, `recharts` | Replaced by later phases |
 
@@ -449,6 +450,16 @@ costs. Until then, keep the app private. This could affect the whole business mo
   like a price move: flag roll days, and calculate prior-day levels from the same contract.
 - Validate on import: gaps, duplicates, zero or bad prices, session boundaries. Report coverage; never fill silently.
 - For development, use a small generated dataset, clearly named synthetic. Never show its results as real.
+
+How phase 2 does this (`backend/market_data/`):
+- Databento's continuous contract (`ES.v.0`) is expected to switch at midnight UTC, inside a trading day. On a roll day we
+  keep only the new contract, so the first hour or two is left out and counted.
+- Prior-day levels are empty on a roll day, because we don't have the new contract's previous day. Do not fill them with the
+  old contract. "Prior day" means the last day the US stock market was open.
+- Bars outside the calendar's hours are left out and listed by date. The calendar closes every early day at 13:00 ET and
+  shows 2025-01-09 as closed; check both against the first real import and CME's holiday notices.
+- A day is "incomplete" with more than 2 regular-hours minutes missing or any gap over 60 minutes.
+- An import with more than 1% bad bars is refused. `data_version` changes when any stored bar changes; save it with runs.
 
 ---
 
@@ -509,6 +520,7 @@ alembic upgrade head                                    # apply database changes
 alembic revision --autogenerate -m "describe change"    # create one after editing models.py
 pytest
 ruff check .
+python -m backend.market_data --help                    # futures data tools
 
 # From frontend/
 npm run dev          # http://localhost:5173
@@ -527,7 +539,6 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Decision | Default until decided |
 |---|---|
 | Final name | Floorline AI |
-| Logo | Option A, "Open steps" |
 | Support email | None yet, so contact links are hidden |
 | Portfolio project or paid product? | Build for real users; no payments yet |
 | Which presets at launch? | Topstep 50K, Apex 50K, Custom |

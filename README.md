@@ -69,6 +69,34 @@ cd frontend && npm install
 
 `alembic upgrade head` is safe on a database made before migrations were added. It keeps your accounts and backtests.
 
+## Futures data
+
+Prices are stored in `data/`, which is never committed. Run these from the project root with the virtual environment
+active. Dates are trading days, and both ends are included.
+
+To develop without buying anything, make random bars. They are stored separately from real ones:
+
+```bash
+python -m backend.market_data synthetic ES NQ --start 2023-01-02 --end 2024-12-31
+```
+
+For real prices, add `DATABENTO_API_KEY` to `.env`, then ask for the exact price. This is free:
+
+```bash
+python -m backend.market_data quote ES MES NQ MNQ --start 2023-01-03 --end 2024-12-31
+```
+
+Downloading **costs money**. It stops before buying a symbol that would go over your limit, and it won't buy the same
+file twice:
+
+```bash
+python -m backend.market_data download ES --start 2023-01-03 --end 2024-12-31 --max-cost 5
+python -m backend.market_data import ES --start 2023-01-03 --end 2024-12-31
+```
+
+`import` prints a coverage report: missing days, gaps, contract rolls and any bars it left out. Nothing is filled in. To
+see it again, run `python -m backend.market_data report ES`.
+
 ## Check your changes
 
 ```bash
@@ -95,4 +123,4 @@ Tests use a temporary database and fake keys. They never touch your real data or
 ## Rename the product
 
 Change the name, tagline and support email in `frontend/src/config/brand.ts`. The social preview image
-(`frontend/public/social-preview.png`) contains the name too, so it needs to be remade.
+(`frontend/public/social-preview.png`) and the logo files in `brand/` contain the name too, so they need to be remade.
