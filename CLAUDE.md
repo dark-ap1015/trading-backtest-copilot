@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 is approved. 1 is approved. 2 is built and awaiting owner approval. Next: 3
+- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is built and awaiting owner approval. Next: 4
 
 ---
 
@@ -86,7 +86,8 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | `explainer.py` | Results summary and single-trade commentary | **Refocus** on prop rules |
 | `data.py` | yfinance and Alpaca, for the old backtester | **Remove** in phase 4; `market_data/` replaces it |
 | `prompts.py` | All prompts | **Rewrite** |
-| `engine/` | `contracts.py`, `sessions.py`, `bars.py` (longer bars, prior-day levels) | **Extend** in phase 3 |
+| `engine/` | Contracts, sessions, bars, `trades.py` (fills and costs), `evaluation.py` (prop rules, pass rate), `profiles.py` | **Keep** |
+| `presets/` | One JSON file per firm account and version | **Verify** before launch |
 | `market_data/` | Databento importer, checks, Parquet storage, synthetic bars, command line | **Keep** |
 
 **Frontend** (`frontend/`, React 19 + Vite, TypeScript, Tailwind, react-router). Tokens and button styles are in `src/index.css`
@@ -306,20 +307,26 @@ Check against CME's contract specs before release. Commission is a user-editable
 
 Fields: `id`, `firm`, `label`, `account_size`, `profit_target`, `max_drawdown`,
 `drawdown_mode` (`eod_trailing` | `intraday_trailing` | `static`), `drawdown_lock_balance` (nullable), `daily_loss_limit`
-(nullable), `daily_loss_action` (`stop_for_day` | `fail`), `consistency_pct` (nullable), `consistency_basis`
-(`profit_target` | `total_profit`), `min_trading_days`, `max_calendar_days` (nullable), `max_minis`, `max_micros`,
+(nullable), `daily_loss_action` (`stop_for_day` | `fail`), `consistency_pct` (nullable), `min_trading_days`, `max_calendar_days` (nullable), `max_minis`, `max_micros`,
 `flat_by_et`, `source_url`, `verified_on`.
 
 Store presets as versioned files, save the full profile with every run so old results never change, and show
 `verified_on` to users. **A preset cannot be shown publicly until its values are checked on the firm's own site.**
 
-Starting points only. These came from third-party articles in December 2026 and are **not verified**:
+Presets are in `backend/presets/`. Their values came from search summaries of the firms' own help pages in December 2026.
+**Nobody has read those pages in full, so every preset has an empty `verified_on` and `public_presets()` returns none.**
 
-| 50K evaluation | Target | Max drawdown | Daily loss | Consistency | Unclear |
-|---|---|---|---|---|---|
-| Topstep | $3,000 | $2,000, trails end-of-day balance, checked live, locks at $50,000 | Optional $1,000, stops the day | Best day at most 55% of target; going over raises the target | Flat time (one source: 15:10 CT) |
-| Apex, end-of-day | $3,000 | $2,000, end-of-day trailing | $1,000 | None reported in evaluation | Where the floor stops trailing |
-| Apex, intraday | $3,000 | $2,000, trails the live peak | None | None reported in evaluation | Where it stops trailing; may differ by platform |
+| 50K evaluation | Target | Drawdown | Daily loss | Consistency | Size | Still unknown |
+|---|---|---|---|---|---|---|
+| Topstep | $3,000 | $2,000 end-of-day, locks at $50,000 | Optional $1,000, off in the preset | Best day at most 55% | 5 minis or 50 micros | Whether there is a time limit |
+| Apex, end-of-day | $3,000 | $2,000 end-of-day, locks at $53,000 on some platforms | $1,000, stops the day | None | 6 minis | Micro limit, flat time |
+| Apex, intraday | $3,000 | $2,000 intraday, no lock on Tradovate | None | None | Unknown | Contract limits, time limit, flat time |
+
+Topstep must be flat by 16:10 ET. Apex's end-of-day evaluation lasts 30 calendar days. To change a preset, add a file with a
+higher version; never edit an old one. An unknown contract limit stops the run instead of being guessed.
+
+`consistency_basis` was dropped. "Best day over 55% of the target raises the target to best day / 0.55" and "best day at most
+55% of total profit" give the same verdict once the target is reached.
 
 Always offer **Custom**. Firm names are used only to describe rules: no firm logos and no implied partnership.
 
@@ -340,6 +347,16 @@ Run on every 1-minute bar while a position is open, including unrealized P&L and
 the worst: the stop fills before the target, and the favourable extreme raises an intraday floor before the adverse
 move is tested. Cap the adverse move at the stop when the stop would have closed the trade. Also run the favourable
 order. If the verdict differs, tell the user it depends on data finer than 1 minute, and show the range.
+
+How phase 3 does this (`backend/engine/trades.py`, `evaluation.py`):
+- A trade depends only on prices, so trades are built once and every start date replays them against the account rules.
+- Positions close at the open of the minute before the flat time. If bars run out first, they close at the last price.
+- A signal is skipped, and counted, when there is no bar within 5 minutes, price is already past the stop or target, or a
+  position is open.
+- Breakeven and trailing stops move at the end of a minute and count from the next one.
+- Entry commission counts from the fill. Exit commission and slippage count when the position closes.
+- Passing is checked after each closed trade. Some firms may only confirm it at the end of the day.
+- Raise `ENGINE_VERSION` when a change could alter any result, and save it with every run.
 
 ### 9.5 Pass rate
 - Simulate a new evaluation starting on **each trading day** in the data, using the same confirmed strategy.
@@ -521,6 +538,7 @@ alembic revision --autogenerate -m "describe change"    # create one after editi
 pytest
 ruff check .
 python -m backend.market_data --help                    # futures data tools
+python -m backend.engine --help                         # run the example strategy through the engine
 
 # From frontend/
 npm run dev          # http://localhost:5173
@@ -541,7 +559,7 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Final name | Floorline AI |
 | Support email | None yet, so contact links are hidden |
 | Portfolio project or paid product? | Build for real users; no payments yet |
-| Which presets at launch? | Topstep 50K, Apex 50K, Custom |
+| Which presets at launch? | Topstep 50K, Apex 50K, Custom. None shown until verified |
 | Correlation feature | Hide it; keep the code |
 | Old backtests | Keep, labelled Legacy |
 | Free run limit | 5 per user per day |

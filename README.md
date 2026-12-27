@@ -97,6 +97,18 @@ python -m backend.market_data import ES --start 2023-01-03 --end 2024-12-31
 `import` prints a coverage report: missing days, gaps, contract rolls and any bars it left out. Nothing is filled in. To
 see it again, run `python -m backend.market_data report ES`.
 
+## Try the engine
+
+This runs one built-in example strategy (an opening range breakout) through an evaluation, starting on every trading day.
+Make the synthetic data above first. `--commission` is dollars per contract, per side; use your own broker's figure.
+
+```bash
+python -m backend.engine ES --preset topstep-50k --commission 2.50
+```
+
+Synthetic prices are random, so the result says nothing about a real strategy. After importing real prices, add
+`--source databento --trades 20` to list trades you can check against a chart.
+
 ## Check your changes
 
 ```bash
