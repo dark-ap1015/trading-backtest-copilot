@@ -8,7 +8,7 @@ from typing import TypeVar
 import anthropic
 from pydantic import BaseModel, ValidationError
 
-from backend.pipeline import PipelineError
+from backend.pipeline import PipelineError, require_key
 from backend.settings import settings
 
 logger = logging.getLogger("uvicorn.error")
@@ -30,6 +30,7 @@ def _client() -> anthropic.Anthropic:
 
 
 def _send(model: str, system: str, user: str, output_config: dict, usage: Usage) -> tuple[str, str]:
+    require_key("ANTHROPIC_API_KEY")
     try:
         reply = _client().beta.messages.create(
             model=model,

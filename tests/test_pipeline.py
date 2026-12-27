@@ -134,6 +134,12 @@ def test_early_stops_are_explained(monkeypatch, reply, message):
         ask_text("m", "s", "u", Usage())
 
 
+def test_a_missing_key_is_explained(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", " ")
+    with pytest.raises(PipelineError, match="isn't set up"):
+        ask_text("m", "s", "u", Usage())
+
+
 def test_schema_failure_is_retried(monkeypatch):
     FakeClaude(("schema_enforcement_failed", '{"half'), READY).install(monkeypatch)
     assert parse_strategy("x", [], Usage()).status == "ready"

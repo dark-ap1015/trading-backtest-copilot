@@ -11,7 +11,7 @@ import e2b
 import httpx
 import pandas as pd
 
-from backend.pipeline import PipelineError
+from backend.pipeline import PipelineError, require_key
 from backend.settings import settings
 
 logger = logging.getLogger("uvicorn.error")
@@ -52,11 +52,12 @@ class E2BBox:
         self._parts = 0
 
     def __enter__(self) -> Self:
+        require_key("E2B_API_KEY")
         try:
             self._sandbox = e2b.Sandbox.create(
                 template=settings.e2b_template, timeout=SANDBOX_SECONDS, allow_internet_access=False
             )
-        except (e2b.SandboxException, httpx.HTTPError):
+        except (e2b.SandboxException, e2b.AuthenticationException, httpx.HTTPError):
             logger.exception("Could not start a sandbox. Has it been built? python -m backend.pipeline build-sandbox")
             raise PipelineError("We couldn't start the test sandbox. This is a problem on our side.") from None
         try:
@@ -97,6 +98,7 @@ class E2BBox:
 
 def build_template() -> None:
     """Prepare the sandbox image once, with the same package versions we test with."""
+    require_key("E2B_API_KEY")
     packages = [f"{name}=={version(name)}" for name in ("numpy", "pandas", "pyarrow")]
     template = e2b.Template().from_python_image("3.13").pip_install(packages)
     e2b.Template.build(
