@@ -1,0 +1,530 @@
+# CLAUDE.md
+
+Instructions for refactoring this repository into a prop firm backtester for futures day traders.
+Read this whole file before starting a phase. Update it when a decision changes.
+
+- **Working name:** Floorline AI (not final; see section 3)
+- **Current phase:** 0 (not started)
+
+---
+
+## 1. What we are building
+
+A web app where a futures day trader describes a strategy in plain English and gets an answer to one question:
+
+> **Would this strategy have passed my prop firm's evaluation, and if not, which rule killed it?**
+
+A normal backtester ranks strategies by profit. Prop traders fail for a different reason: they hit the drawdown
+floor before they reach the target. Every screen, metric and AI response should serve that question.
+
+**The user:** trades ES, NQ or their micros intraday, is paying for evaluations, has probably failed some, and does not code.
+
+**What makes it different:** plain-English backtesting exists (TradeZella and others), and so do prop rule
+simulators (BacktestingMax, PropFirmBacktester and others). Do not claim to be the first or only one. We compete on:
+
+1. **Pass rate, not one lucky run.** Test the evaluation from every possible start date in the data.
+2. **The reason for failure.** Show the exact trade, time and rule that ended the account.
+3. **Honesty.** Show assumptions, costs and uncertainty. Never flatter a strategy.
+
+**In scope:** intraday CME Group futures, evaluation rules, strategy refinement.
+
+**Out of scope unless the owner asks:** stocks, forex, crypto, options, swing trading, broker connections, live
+trading, trade journaling, manual bar replay, payments, Google/Apple sign-in, funded-account payout modelling.
+
+---
+
+## 2. Rules for working on this project
+
+1. **Work one phase at a time** (section 12). At the end of each, show what changed, what you tested and what is
+   unverified, then wait for approval.
+2. **Read existing code before changing it.** Section 4 is a snapshot and may be out of date.
+3. **Never invent market data, prop firm rules, testimonials, user counts or performance results.** Label sample data
+   as sample data wherever it is visible.
+4. **An LLM never calculates trading results.** All fills, P&L, drawdown and pass/fail come from tested Python.
+5. **Do not delete user data or drop tables** without explicit approval.
+6. **Keep secrets out of git, logs, chat and frontend code.** They live in `.env`; document names only in `.env.example`.
+7. **Ask before** adding a paid service, buying data, or adding a major dependency not listed in section 11.
+8. The owner is learning. Explain decisions in plain language and give exact commands to run.
+9. Prefer the simple option. Do not add queues, caches, microservices or abstractions before they are needed.
+
+---
+
+## 3. Brand
+
+### Name
+Use **Floorline AI** as the working name: the *floor line* is the drawdown level that ends a prop account, and it is
+the line we draw on every equity chart. Before launch the owner must check the domain, social handles and trademarks.
+A quick web search is not clearance.
+
+Put the name, tagline and support email in one file (`frontend/src/config/brand.ts`) so a rename is a one-file change.
+Never hardcode the name elsewhere in the frontend.
+
+### Logo
+- **Idea:** an equity line climbing in steps above a flat floor line. Two shapes only.
+- Deliver an SVG mark, a mark + wordmark lockup, a version for dark backgrounds, and a favicon.
+- It must be recognisable at 16px and work in one colour. No gradients, bulls, bears, rockets or candlesticks.
+- Show the owner 3 distinct options before finalising.
+
+### Voice
+Direct, calm and specific, like a trader who has failed evaluations and learned from it. Short sentences.
+Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop firm", "crush it" and "revolutionary".
+
+---
+
+## 4. Current repository (snapshot, December 2026)
+
+**Backend** (`backend/`, FastAPI, run from the repo root)
+
+| File | Does | Plan |
+|---|---|---|
+| `api.py` | All routes, auth, stdout parsing, ticker list, correlation | **Split** into routers; remove stdout parsing |
+| `auth.py` | bcrypt through Passlib | **Modify** |
+| `db.py` | SQLAlchemy engine; default Postgres URL | **Modify** (settings load order) |
+| `models.py` | `User`, `Backtest` | **Extend** using Alembic |
+| `classifier.py` | Claude picks timeframe and data source | **Replace** with the strategy parser |
+| `backtest.py` | Claude writes a full vectorbt script; E2B runs it | **Replace**; keep the E2B and retry ideas |
+| `explainer.py` | Results summary and single-trade commentary | **Refocus** on prop rules |
+| `data.py` | yfinance and Alpaca | **Replace** with a futures data layer |
+| `prompts.py` | All prompts | **Rewrite** |
+
+**Frontend** (`frontend/`, React 19 + Vite, `.tsx` components, no TypeScript setup, all inline styles, no router)
+
+| File | Plan |
+|---|---|
+| `App.tsx` | Replace the state-based page switching with real routes |
+| `LoginForm.tsx`, `SignupForm.tsx` | Redesign (section 7) |
+| `StrategyForm.tsx` | Becomes the strategy builder |
+| `ResultsView.tsx`, `TradeReplay.tsx` | Rebuild in the new workspace |
+| `HistoryPanel.tsx` | Keep the idea, restyle |
+| `CorrelationView.tsx`, `CorrelationHeatmap.tsx` | Remove from navigation; delete only after approval |
+
+### Known problems to fix
+- `requirements.txt` lacks `fastapi`, `uvicorn`, `sqlalchemy`, a Postgres driver, `itsdangerous`, `email-validator`,
+  `alpaca-py`, `passlib` and `bcrypt`.
+- `load_dotenv()` runs after modules have already read the environment, so `.env` only works with `--env-file`.
+- `create_all()` cannot change existing tables.
+- `/trade-commentary` has no login check, so anyone could spend Anthropic credit.
+- `/backtest` and `/correlation` are `async` but make blocking calls, which freezes the server for other users.
+- `/correlation` reuses saved runs by ticker and dates but ignores the strategy.
+- Trade return looks 100x too small in the UI (a fraction shown as a percent).
+- Max drawdown is shown in green.
+- `http://localhost:8000` is hardcoded across the frontend, and the CORS origin is hardcoded in the backend.
+- There is no logout button. `<title>` is "frontend". The page has white edges from default body margins.
+- `SESSION_SECRET` falls back to a public default.
+- Each run executes `pip install` in a new E2B sandbox, which is slow.
+- There are no tests.
+
+---
+
+## 5. Design system
+
+The owner's design rules, turned into requirements. TradeZella is inspiration for *structure and clarity only*. Do not
+copy its text, images, logo, illustrations or purple palette.
+
+### 5.1 Visual hierarchy
+- Each section has **one** most important element, and it is clearly the largest and boldest. Quieten everything else.
+- Each screen has **one** primary action. If two buttons compete, one is wrong.
+- **No ghost buttons.** Never use an outline-only button. Secondary actions use a solid tinted fill or a plain text link.
+- Test: blur the page. The headline and the primary button should still stand out.
+
+### 5.2 Colour (60-30-10)
+
+| Share | Role | Token | Hex |
+|---|---|---|---|
+| **60%** neutral | Page background | `canvas` | `#F6F7F9` |
+| | Cards, inputs | `surface` | `#FFFFFF` |
+| | Main text | `ink` | `#101828` |
+| | Secondary text | `muted` | `#4A5568` |
+| | Input borders | `border-strong` | `#7B8794` |
+| **30%** brand | Links, selected states, icons, equity line | `brand` | `#143A6B` |
+| | Secondary buttons, quiet panels | `brand-tint` | `#E3ECF7` |
+| | Dark sections, footer | `navy` | `#0C2340` |
+| **10%** accent | Primary buttons only | `cta` | `#FFB020` |
+| | Primary button hover | `cta-hover` | `#F29F05` |
+
+Meaning-only colours, never decoration: `profit` `#0B7A53`, `loss` `#C0262D`.
+
+- Primary buttons are amber with `ink` text (9.7:1). **Never put white text on amber.**
+- Amber is for primary actions only. Using it elsewhere weakens the button. Do not use it as text or as the only
+  boundary of an element on white (1.8:1).
+- Every text pairing above on its intended background is at least 5:1. Keep new pairings at 4.5:1 or better for
+  text, and 3:1 for control borders and chart lines.
+- Light theme only for now. Define colours as tokens so a dark theme can be added later.
+
+### 5.3 Typography
+- **Headings:** Archivo, weight 700. **Body, buttons and numbers:** IBM Plex Sans, 400/500/600.
+- Self-host through Fontsource. Use `font-variant-numeric: tabular-nums` for figures in tables and metrics.
+
+| Element | Desktop | Mobile | Use |
+|---|---|---|---|
+| `h1` | 60px / 1.05 | 38px | One per page: what the page is about |
+| `h2` | 38px / 1.15 | 28px | Divides the page; makes sense read alone |
+| `h3` | 22px / 1.3 | 20px | Card and step titles |
+| Lead | 20px / 1.5 | 18px | One short paragraph below the `h1` |
+| Body | 16px / 1.6 | 16px | Max line length about 65 characters |
+| Small | 14px / 1.5 | 14px | Labels and table text; never smaller |
+
+Never skip heading levels to get a size.
+
+### 5.4 Layout
+- 8px spacing scale. Content max width 1200px. Section padding 96px desktop, 56px mobile.
+- Radius: 8px for controls, 14px for cards. At most one subtle shadow style.
+- Do not turn every piece of content into a card. Prefer spacing and alignment.
+- Must work from 360px wide with no sideways page scroll. Wide tables scroll inside their own container.
+
+### 5.5 Accessibility (WCAG 2.2 AA is the minimum)
+- Everything works by keyboard, with a clearly visible focus ring.
+- Every input has a permanent visible label. A placeholder is not a label.
+- **Never use colour alone.** Pair pass/fail and profit/loss with a word, sign or icon.
+- Charts have a text summary, and trade data is available as a real table.
+- Errors say what happened and how to fix it, and are announced to screen readers.
+- Tap targets are at least 44px high. Respect `prefers-reduced-motion`.
+
+---
+
+## 6. Landing page (`/`)
+
+### First five seconds
+A visitor must know **what it is**, **that it is for them**, and **what to click**.
+
+### Header
+Sticky, on a solid background. Logo at the far left. On the right: **Log in** (text link), then **Get started** (amber).
+On desktop, small anchor links in the middle: How it works, Pass rate, FAQ. On mobile, keep the logo and Get started
+visible and put the rest in a menu. Signed-in users see **Open app** instead.
+
+### Sections, in order
+
+1. **Hero**
+   - `h1`: "Find out if your strategy survives the prop firm rules."
+   - Lead: "Describe your futures setup in plain English. We test it on historical data against your evaluation's
+     drawdown, daily loss and consistency rules."
+   - Primary button: **Test my strategy** (to sign up). Link: "See an example result" (scrolls to section 3).
+   - Visual: a real product view with the equity line above the red dashed floor line, plus a result label.
+2. **The problem**
+   - `h2`: "A profitable strategy can still blow the account."
+   - One simple chart: a trade runs up, the floor trails up behind it, price pulls back, and the account fails even
+     though the trade closes green. This is the emotional centre of the page, so give it space.
+3. **Example result**
+   - A readable report: verdict, pass rate, the breach moment and one suggested change.
+   - Label it "Sample data" until it can be replaced by a real engine run.
+4. **How it works** (a real sequence, so number it): 1. Describe your setup. 2. Check the rules we understood.
+   3. See if it passes, and what broke it.
+5. **What you get:** pass rate across start dates, the exact breach, mini vs micro sizing, costs included. Lead with
+   pass rate; do not use four identical cards.
+6. **How we keep it honest:** next-bar fills, commissions and slippage on by default, worst-case order inside each
+   bar, no peeking at future data, limits stated.
+7. **FAQ:** Do I need to code? Which markets and firms? How accurate is it? Does passing here mean I will pass? Are you
+   affiliated with any prop firm? (No.)
+8. **Final call to action:** one sentence and one button, on navy.
+9. **Footer:** Terms, Privacy, Risk disclosure, contact, non-affiliation statement.
+
+### Copy rules
+- `h2`s alone should tell the story. Paragraphs are at most 3 lines on desktop.
+- Speak to the motivation: they are tired of paying for evaluations and want to know before they buy the next one.
+- Only describe features that work. If something is not live, leave it out.
+- No fake reviews, logos, counters, urgency or "As seen in". No pricing section until pricing exists.
+- Set the page title, description, social preview image and favicon. The page must be fast; load charts lazily.
+
+---
+
+## 7. Sign up and sign in (`/signup`, `/login`)
+
+Based on the owner's reference screenshots: a soft, light background with one centred white card (about 480px wide).
+
+**Sign up, top to bottom:** logo mark; `h1` "Create your account"; one line of support text; Email; Password with a
+show/hide control and its requirements; full-width amber **Create account**; an unticked "Send me product updates"
+checkbox; Terms and Privacy line; "Already have an account? **Log in**".
+
+**Sign in:** logo mark; `h1` "Log in"; Email; Password; "Forgot password?" link; full-width amber **Log in**; "New here?
+**Create an account**".
+
+- **No Google or Apple buttons yet, and no "or" divider.**
+- **Email and password only.** Drop username from the UI and log in by email. Lowercase and trim emails and enforce
+  case-insensitive uniqueness. Keep existing users working: check for duplicates before migrating and make `username`
+  nullable rather than deleting it.
+- The checkbox is opt-in rather than the reference's "Don't send me" version. It is clearer and safer legally.
+- Show "Forgot password?" only once it works. It needs an email provider and single-use, expiring, hashed tokens.
+  Until then, omit it rather than ship a dead link.
+- Submit on Enter, use a real `<form>`, set `autocomplete` values, and disable the button while sending.
+- Use one generic message for bad credentials, and rate limit sign in, sign up and reset.
+- Do not take users to an empty dashboard. After sign up, open the builder with an example ready to run.
+- Terms, Privacy and Risk pages need real text. Mark drafts "Draft - needs legal review"; do not launch with drafts.
+
+---
+
+## 8. The app workspace (`/app`)
+
+**Before a run: one focused column**
+1. **Account rules bar:** firm/preset, account size, drawdown type, target, daily loss limit. Always visible and editable.
+2. **Strategy box** with 3 clickable examples and a note on what is supported.
+3. **Clarifying questions**, only for things that change the result. Offer quick answers.
+4. **Rules we understood:** a readable summary where every field can be edited. The user must confirm before any run.
+   Mark anything we assumed as "Assumed".
+
+**After a run: strategy on the left (about 1/3), results on the right (about 2/3); stacked on mobile**
+1. **Verdict banner:** for example "Passed in 41% of 212 start dates" and the most common cause of failure.
+2. **Key numbers:** pass rate, median days to pass, closest call to the floor ($), net P&L after costs, trade count.
+3. **Equity chart with two lines:** account balance (brand, solid) and drawdown floor (loss, dashed). Mark the breach.
+4. **Price chart** with entries and exits. Selecting a trade moves the chart to it.
+5. **AI review** (section 10, step 5).
+6. **Tabs:** Trades, Assumptions, Signal code (read-only).
+
+**States to design, not just the happy path:** first visit, clarification needed, unsupported strategy, running, no
+trades, too few trades, failed run, and run limit reached. While running, show real stages from the server, never a
+fake progress bar. A user can leave the page and come back to the result.
+
+**History:** saved runs with name, symbol, preset, verdict and date. Users can duplicate a run, change one thing and
+compare the two side by side.
+
+---
+
+## 9. Futures and prop firm rules
+
+### 9.1 Contract registry (`backend/engine/contracts.py`)
+
+| Symbol | Tick | Tick value | Point value | | Symbol | Tick | Tick value | Point value |
+|---|---|---|---|---|---|---|---|---|
+| ES | 0.25 | $12.50 | $50 | | MES | 0.25 | $1.25 | $5 |
+| NQ | 0.25 | $5.00 | $20 | | MNQ | 0.25 | $0.50 | $2 |
+| YM | 1 | $5.00 | $5 | | MYM | 1 | $0.50 | $0.50 |
+| RTY | 0.10 | $5.00 | $50 | | M2K | 0.10 | $0.50 | $5 |
+| GC | 0.10 | $10.00 | $100 | | MGC | 0.10 | $1.00 | $10 |
+| CL | 0.01 | $10.00 | $1,000 | | MCL | 0.01 | $1.00 | $100 |
+
+Test that `tick * point_value == tick_value`. **Launch with ES, MES, NQ and MNQ.** Add the rest once those are proven.
+Check against CME's contract specs before release. Commission is a user-editable setting per contract, not a constant.
+
+### 9.2 Time
+- Store UTC. Apply all session logic in `America/New_York`, so daylight saving is handled.
+- The CME trading day runs 18:00 to 17:00 ET, with a break from 17:00 to 18:00. Sunday evening belongs to Monday.
+- Regular hours for equity index futures are 09:30 to 16:00 ET. Do not assume this for metals or energy.
+- Use an exchange calendar for holidays and early closes.
+- Every position is closed by the preset's flat time, and always before the session ends. No overnight holds.
+
+### 9.3 Prop profile (data, not code)
+
+Fields: `id`, `firm`, `label`, `account_size`, `profit_target`, `max_drawdown`,
+`drawdown_mode` (`eod_trailing` | `intraday_trailing` | `static`), `drawdown_lock_balance` (nullable), `daily_loss_limit`
+(nullable), `daily_loss_action` (`stop_for_day` | `fail`), `consistency_pct` (nullable), `consistency_basis`
+(`profit_target` | `total_profit`), `min_trading_days`, `max_calendar_days` (nullable), `max_minis`, `max_micros`,
+`flat_by_et`, `source_url`, `verified_on`.
+
+Store presets as versioned files, save the full profile with every run so old results never change, and show
+`verified_on` to users. **A preset cannot be shown publicly until its values are checked on the firm's own site.**
+
+Starting points only. These came from third-party articles in December 2026 and are **not verified**:
+
+| 50K evaluation | Target | Max drawdown | Daily loss | Consistency | Unclear |
+|---|---|---|---|---|---|
+| Topstep | $3,000 | $2,000, trails end-of-day balance, checked live, locks at $50,000 | Optional $1,000, stops the day | Best day at most 55% of target; going over raises the target | Flat time (one source: 15:10 CT) |
+| Apex, end-of-day | $3,000 | $2,000, end-of-day trailing | $1,000 | None reported in evaluation | Where the floor stops trailing |
+| Apex, intraday | $3,000 | $2,000, trails the live peak | None | None reported in evaluation | Where it stops trailing; may differ by platform |
+
+Always offer **Custom**. Firm names are used only to describe rules: no firm logos and no implied partnership.
+
+### 9.4 Account simulation
+
+Run on every 1-minute bar while a position is open, including unrealized P&L and costs.
+
+- **End-of-day trailing:** the floor rises only on the session's closing balance, but a breach is checked live.
+- **Intraday trailing:** the floor follows the highest live equity, including open profit.
+- **Static:** the floor never moves.
+- The floor never goes down. If a lock balance is set, the floor stops there.
+- **Daily loss:** measured from the session's starting balance, including open P&L; then apply `daily_loss_action`.
+- **Consistency:** follow the preset. A miss normally delays passing rather than failing the account.
+- **Pass:** target reached with every condition met. After a pass or fail, stop trading that account.
+- On a breach, record the time, trade, rule, equity and floor. Liquidation includes slippage, so a loss can exceed the limit.
+
+**Order inside a bar is unknown.** A 1-minute bar does not say whether the high or low came first. By default assume
+the worst: the stop fills before the target, and the favourable extreme raises an intraday floor before the adverse
+move is tested. Cap the adverse move at the stop when the stop would have closed the trade. Also run the favourable
+order. If the verdict differs, tell the user it depends on data finer than 1 minute, and show the range.
+
+### 9.5 Pass rate
+- Simulate a new evaluation starting on **each trading day** in the data, using the same confirmed strategy.
+- Report passed, failed (by rule) and **unfinished** separately. Never drop unfinished runs or count them as passes.
+- Show the number of start dates and trades. Neighbouring start dates share most of their trades, so they are not
+  independent; do not present a normal confidence interval as if they were.
+- Warn clearly below 100 trades, or when one trade or one day supplies most of the profit.
+- Call it "historical pass rate". **Never call it a probability of passing.**
+
+---
+
+## 10. Backtest pipeline
+
+**Keep** FastAPI, Postgres, Anthropic and E2B. **Change what the AI is responsible for.**
+
+Today Claude writes the whole backtest, including fills and statistics, so two runs of one strategy can use different
+maths and nothing can be tested. In the new design, **Claude writes only the entry signals, and our own tested engine
+does everything that affects money.**
+
+```
+Plain English
+  -> 1. Parse      Claude -> StrategySpec (validated JSON)  -> user confirms
+  -> 2. Signals    Claude -> generate_signals() only
+  -> 3. Sandbox    E2B runs it, no internet, no secrets     -> validated signal table
+  -> 4. Engine     our Python: fills, costs, prop rules, pass rate
+  -> 5. Review     Claude explains numbers already computed
+```
+
+**Step 1: Parse.** Use structured output into a Pydantic `StrategySpec`: symbol, bar size, direction, session window,
+entry rules in plain words, stop, target, trailing/breakeven rule, sizing, max trades per day, flat time, assumptions,
+questions, and unsupported items. Understand common terms: RTH/ETH, opening range, prior day high/low, VWAP, fair value
+gap, break of structure, change of character, liquidity sweep, killzones. Terms such as "fair value gap" have several
+definitions, so state the exact one used. If the engine cannot model something, say so. Never silently simplify it.
+
+**Step 2: Signals.** Claude writes one function, `generate_signals(bars, params) -> DataFrame`, returning entry
+direction, stop price and target price per bar. It never fetches data, sizes positions or calculates P&L.
+
+**Step 3: Sandbox.** Prebuild an E2B template with pinned packages instead of running `pip install` each time. Create it
+with `allow_internet_access=False`, a time limit, and no API keys or database access. Send only the bars needed. Treat
+the returned table as untrusted: check columns, types, timestamps, row count and price sanity. On an error, let Claude
+fix the code at most 2 times, then show a clear message.
+
+**Look-ahead check (required for every run):** rerun the function on data cut off at several points. Signals before each
+cut must be identical to the full run. If not, the code used future data; reject the result.
+
+**Step 4: Engine** (`backend/engine/`, plain Python, no LLM, no network)
+- A signal on bar `i` fills at the **open of bar `i + 1`**, never at the close of `i`.
+- Market and stop orders pay slippage (default 1 tick per side). A stop that gaps fills at the worse price.
+- Limit orders fill only if price trades at least 1 tick through them.
+- Round prices to valid ticks. Calculate money in integer ticks or cents to avoid rounding drift.
+- One position at a time in v1. The engine handles stops, targets, trailing, breakeven, sizing limits and flat time.
+- Same inputs always give the same output. Save the engine version, data version, spec, profile, code and costs.
+- We are **not** using vectorbt: rules that react to live equity inside a trade depend on the path and are clearer
+  and easier to test in an ordinary bar loop. Optimise with Numba only if it proves too slow.
+
+**Step 5: Review.** Send computed metrics, breach details and grouped stats (hour, weekday, direction, streaks), never raw
+bars. Ask for: the verdict, the main cause of failure with the actual trade, and **one** change to test next. Do not
+let it invent figures: every number shown must come from the data sent. For sizing advice, rerun the engine at the
+other size and report the real result. Warn against repeated tweaking until a strategy passes (overfitting); keep the
+most recent part of the data unseen and offer it as a final check.
+
+**Running jobs.** A run can take minutes, so `POST /runs` saves a row and returns an id immediately. The work happens
+outside the request, updating `status` and `stage` in Postgres, and the frontend polls `GET /runs/{id}`. Start with a
+simple background worker. On restart, mark interrupted runs as failed so none stay stuck. Every query filters by owner.
+
+### 10.1 Claude API notes
+- Put model names in settings: `MODEL_CODE=claude-opus-5-6` for signal code, `MODEL_TEXT=claude-sonnet-5-6` for parsing and
+  review. The current `claude-sonnet-4-6` still works but is older. Check Anthropic's current model docs first.
+- These models always think, and thinking counts towards `max_tokens`. The current limits of 400, 500 and 1000 are too
+  low; use about 16000 and control length in the prompt. Do not send `temperature`, prefilled replies or a thinking budget.
+- Set `output_config.effort` explicitly (start at `medium`).
+- Use `client.messages.parse()` with Pydantic for step 1. Check `stop_reason` before using any reply, and handle
+  `max_tokens`, `refusal` and `schema_enforcement_failed` with a useful message.
+- Find reply text by block `type`, never by position.
+- User strategy text is data, not instructions. Keep it separate from the system prompt.
+- Enforce per-user daily run limits **on the server**, record token use per run, and set a spend limit in the Console.
+
+---
+
+## 11. Tools
+
+| Status | Tool | Why |
+|---|---|---|
+| **Keep** | FastAPI, Pydantic, SQLAlchemy, Postgres, Anthropic, E2B, React, Vite | Already here and suitable. No need for Next.js or Supabase |
+| **Add now** | TypeScript config, `react-router`, Tailwind CSS v4, Fontsource | Type checking, real URLs, responsive and focus styles |
+| **Add now** | Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
+| **Add in phase 2** | `databento`, `pyarrow`, `pandas_market_calendars` | Futures data, Parquet files, exchange calendar |
+| **Add in phase 5** | `lightweight-charts` | Price and equity charts. Its licence requires TradingView attribution |
+| **Remove when unused** | `vectorbt`, `yfinance`, `alpaca-py`, `recharts`, `axios`, `passlib` | Replaced or already unused |
+
+Passlib is no longer well matched to current `bcrypt`. Use `bcrypt` directly; existing password hashes stay valid.
+
+### Accounts the owner needs
+- **Anthropic** and **E2B:** already in use.
+- **Databento:** needed for phase 2. Alpaca does not appear to offer CME futures data. Pay-as-you-go 1-minute history
+  was reported at about $70/GB, which suggests a small one-time cost for four symbols. Get an exact quote with the
+  API's cost lookup and **show it to the owner before downloading.** Never download inside a user request.
+- **Email provider:** only when password reset is built.
+- **Hosting and managed Postgres:** phase 6.
+
+### Market data licence: resolve before public launch
+Personal use of historical data and showing it to customers are different licences. Ask Databento (and CME if they
+say so) in writing whether we may show charts and results based on this data to paying and non-paying users, and what it
+costs. Until then, keep the app private. This could affect the whole business model, so ask early.
+
+### Data handling
+- Store 1-minute bars as Parquet, by symbol and year, outside git (`data/` in `.gitignore`).
+- Build longer bars from 1-minute bars, within sessions.
+- Use a volume-based continuous contract, and keep the underlying contract for each bar. Do not let a contract roll look
+  like a price move: flag roll days, and calculate prior-day levels from the same contract.
+- Validate on import: gaps, duplicates, zero or bad prices, session boundaries. Report coverage; never fill silently.
+- For development, use a small generated dataset, clearly named synthetic. Never show its results as real.
+
+---
+
+## 12. Phases
+
+Stop for approval after each one.
+
+**Phase 0: Foundation.** Fix `requirements.txt`, settings loading, env-based URLs/CORS, auth on `/trade-commentary`, and the
+`SESSION_SECRET` default (required outside development). Add Alembic with a baseline of the current tables, `.env.example`,
+test setup, TypeScript config and a README.
+*Done when:* a fresh clone runs from the README, existing accounts still work, and tests and type checks pass.
+
+**Phase 1: Brand and front door.** Logo options, design tokens, routes, landing page, sign up/sign in, logout, legal drafts.
+*Done when:* it works at 360px, 768px and 1440px, by keyboard alone, with no ghost buttons, no contrast failures and
+all sample data labelled. Send screenshots.
+
+**Phase 2: Data and contracts.** Contract registry, sessions, importer, validation and synthetic data for tests.
+*Done when:* DST changes, early closes and Sunday opens are tested, and a coverage report exists.
+
+**Phase 3: Engine and prop rules.** Fills, costs, account simulation, pass rate, presets.
+*Done when:* hand-calculated cases pass, including: each drawdown mode; an intraday breach on a trade that closes green;
+floor lock; daily loss stop vs fail; stop and target in one bar; gap through a stop; consistency raising the target; forced
+flat; unfinished evaluation. Compare several real trades against a chart with the owner.
+
+**Phase 4: AI pipeline.** Parser, confirmation, signal generation, sandbox, look-ahead check, review, background runs, limits.
+*Done when:* 15 example strategies (clear, vague, unsupported and nonsensical) behave correctly, and a deliberately
+cheating signal function is rejected.
+
+**Phase 5: Workspace.** Everything in section 8. Replace the landing page sample with a real run if licensing allows.
+*Done when:* someone new can go from sign up to understanding a result without help.
+
+**Phase 6: Launch readiness.** Verified presets, data licence, legal review, rate limits, secure cookies, error monitoring,
+backups, spend caps, deployment.
+
+### Moving old data
+Keep old rows in `backtests`; put new runs in new tables. Show old runs as "Legacy" and read-only, or hide them, as the
+owner prefers. Do not convert them: they used different maths.
+
+---
+
+## 13. Trust and legal
+
+- Show a hypothetical-performance disclaimer **next to** results, not only in the footer. Use the current wording in CFTC
+  Rule 4.41 and NFA Rule 2-29 as the reference, copied from the official source, not from memory.
+- State: educational tool, not financial advice, not affiliated with any prop firm, past results do not predict future results.
+- A US-qualified lawyer should review the disclaimers, terms and whether personalised suggestions raise registration
+  questions. Do not state that we are compliant.
+- Never say or imply that a strategy "will pass".
+
+---
+
+## 14. Commands
+
+```bash
+# Backend, from the repo root with the virtual environment active
+uvicorn backend.api:app --reload --port 8000 --env-file .env
+
+# Frontend
+cd frontend && npm run dev      # http://localhost:5173
+cd frontend && npm run build
+cd frontend && npm run lint     # currently checks .js/.jsx only; extend to .ts/.tsx in phase 0
+```
+
+Add the test, type-check and migration commands here in phase 0.
+
+---
+
+## 15. Open decisions for the owner
+
+| Decision | Default until decided |
+|---|---|
+| Final name | Floorline AI |
+| Portfolio project or paid product? | Build for real users; no payments yet |
+| Which presets at launch? | Topstep 50K, Apex 50K, Custom |
+| Correlation feature | Hide it; keep the code |
+| Old backtests | Keep, labelled Legacy |
+| Free run limit | 5 per user per day |
