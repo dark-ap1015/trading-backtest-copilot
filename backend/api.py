@@ -4,12 +4,14 @@ from starlette.middleware.sessions import SessionMiddleware
 import numpy as np
 from sqlalchemy import and_
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, EmailStr
+from sqlalchemy.exc import IntegrityError
+from pydantic import BaseModel, Field
 
 from backend.db import get_db
 from backend.settings import settings
 from backend.models import User, Backtest
-from backend.auth import create_user, get_user_by_username, get_user_by_email, verify_password
+from backend.auth import NormalizedEmail, authenticate, create_user, get_user_by_email
+from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signups_by_ip
 
 from backend.classifier import classify_strategy
 from backend.data import fetch_data
@@ -35,19 +37,18 @@ app.add_middleware(
 )
 
 class SignupRequest(BaseModel):
-    username: str
-    email: EmailStr
-    password: str
+    email: NormalizedEmail
+    password: str = Field(min_length=10, max_length=200)
+    marketing_opt_in: bool = False
 
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    email: NormalizedEmail
+    password: str = Field(max_length=200)
 
 
 class UserResponse(BaseModel):
     id: int
-    username: str
     email: str
 
 
@@ -61,27 +62,54 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _reject_if_limited(retry_after: int) -> None:
+    if retry_after:
+        minutes = -(-retry_after // 60)
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 @app.post("/auth/signup", response_model=UserResponse)
 def signup(req: SignupRequest, request: Request, db: Session = Depends(get_db)):
-    if get_user_by_username(db, req.username):
-        raise HTTPException(status_code=400, detail="Username already taken")
+    ip = _client_ip(request)
+    _reject_if_limited(signups_by_ip.retry_after(ip))
+    signups_by_ip.record(ip)
+
+    taken = HTTPException(status_code=409, detail="An account with this email already exists. Log in instead.")
     if get_user_by_email(db, req.email):
-        raise HTTPException(status_code=400, detail="Email already registered")
+        raise taken
+    try:
+        user = create_user(db, req.email, req.password, req.marketing_opt_in)
+    except IntegrityError:  # someone signed up with this email a moment ago
+        db.rollback()
+        raise taken from None
 
-    user = create_user(db, req.username, req.email, req.password)
     request.session["user_id"] = user.id
-
-    return UserResponse(id=user.id, username=user.username, email=user.email)
+    return UserResponse(id=user.id, email=user.email)
 
 
 @app.post("/auth/login", response_model=UserResponse)
 def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    user = get_user_by_username(db, req.username)
-    if not user or not verify_password(req.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+    ip = _client_ip(request)
+    account = f"{ip}|{req.email}"
+    _reject_if_limited(max(login_failures_by_account.retry_after(account), login_failures_by_ip.retry_after(ip)))
 
+    user = authenticate(db, req.email, req.password)
+    if user is None:
+        login_failures_by_account.record(account)
+        login_failures_by_ip.record(ip)
+        raise HTTPException(status_code=401, detail="That email and password don't match. Try again.")
+
+    login_failures_by_account.reset(account)
     request.session["user_id"] = user.id
-    return UserResponse(id=user.id, username=user.username, email=user.email)
+    return UserResponse(id=user.id, email=user.email)
 
 
 @app.post("/auth/logout")
@@ -92,7 +120,8 @@ def logout(request: Request):
 
 @app.get("/auth/me", response_model=UserResponse)
 def get_me(user: User = Depends(get_current_user)):
-    return UserResponse(id=user.id, username=user.username, email=user.email)
+    return UserResponse(id=user.id, email=user.email)
+
 
 class BacktestRequest(BaseModel):
     strategy: str

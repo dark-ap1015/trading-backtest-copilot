@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import { apiUrl } from "../config/api"
 
 interface HistoryItem {
@@ -15,42 +15,32 @@ interface HistoryPanelProps {
 }
 
 export default function HistoryPanel({ onSelect }: HistoryPanelProps) {
-  const [history, setHistory] = useState<HistoryItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const [history, setHistory] = useState<HistoryItem[] | "loading" | "failed">("loading")
 
   useEffect(() => {
     fetch(apiUrl("/backtest/history"), { credentials: "include" })
-      .then((res) => res.json())
-      .then((data) => setHistory(data))
-      .finally(() => setLoading(false))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("History request failed"))))
+      .then(setHistory)
+      .catch(() => setHistory("failed"))
   }, [])
 
-  if (loading) return <p style={{ color: "#64748b" }}>Loading history...</p>
-  if (history.length === 0) return <p style={{ color: "#64748b" }}>No backtests yet.</p>
+  if (history === "loading") return <p className="text-muted">Loading history...</p>
+  if (history === "failed")
+    return <p className="text-loss">We couldn't load your history. Close this panel and open it again.</p>
+  if (history.length === 0) return <p className="text-muted">No backtests yet. Your finished tests will appear here.</p>
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+    <ul className="divide-y divide-line border-y border-line">
       {history.map((item) => (
-        <div
-          key={item.id}
-          onClick={() => onSelect(item.id)}
-          style={{
-            background: "#1e293b", border: "1px solid #334155",
-            borderRadius: "8px", padding: "0.85rem 1rem",
-            cursor: "pointer",
-          }}
-        >
-          <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#e2e8f0" }}>
-            {item.ticker} · {item.start_date} → {item.end_date}
-          </div>
-          <div style={{
-            fontSize: "0.8rem", color: "#64748b", marginTop: "0.25rem",
-            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap"
-          }}>
-            {item.strategy}
-          </div>
-        </div>
+        <li key={item.id}>
+          <button type="button" onClick={() => onSelect(item.id)} className="w-full px-1 py-3 text-left hover:bg-brand-tint">
+            <span className="block font-semibold">
+              {item.ticker} · {item.start_date} to {item.end_date}
+            </span>
+            <span className="block truncate text-sm text-muted">{item.strategy}</span>
+          </button>
+        </li>
       ))}
-    </div>
+    </ul>
   )
 }

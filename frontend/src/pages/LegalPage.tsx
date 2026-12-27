@@ -1,0 +1,186 @@
+import type { ReactNode } from "react"
+import { Link } from "react-router"
+import { Logo } from "../components/Logo"
+import SiteFooter from "../components/SiteFooter"
+import { brand } from "../config/brand"
+import { useDocumentTitle } from "../lib/useDocumentTitle"
+
+function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+  useDocumentTitle(title)
+  return (
+    <>
+      <header className="border-b border-line bg-surface">
+        <div className="container-page flex min-h-[72px] items-center">
+          <Link to="/" className="inline-flex min-h-11 items-center text-brand">
+            <Logo />
+          </Link>
+        </div>
+      </header>
+      <main className="container-page py-12 lg:py-16">
+        <h1 className="text-[38px] leading-tight tracking-tight">{title}</h1>
+        <p className="mt-4 inline-block rounded-control bg-[#fdecec] px-4 py-2 font-semibold text-loss">
+          Draft - needs legal review
+        </p>
+        <div className="mt-8 max-w-[65ch] [&_h2]:mt-9 [&_h2]:mb-2 [&_h2]:text-[22px] [&_li]:mb-1.5 [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6">
+          {children}
+        </div>
+      </main>
+      <SiteFooter />
+    </>
+  )
+}
+
+function Contact() {
+  return brand.supportEmail ? (
+    <a className="link" href={`mailto:${brand.supportEmail}`}>
+      {brand.supportEmail}
+    </a>
+  ) : (
+    <strong>[contact email to be added before launch]</strong>
+  )
+}
+
+export function TermsPage() {
+  return (
+    <LegalPage title="Terms of use">
+      <p>
+        These terms cover your use of {brand.name}. The service is still in development and may change, break or lose
+        data.
+      </p>
+      <h2>What the service is</h2>
+      <p>
+        {brand.name} tests trading ideas on historical data. It is an educational tool. It does not give financial,
+        investment or trading advice, it does not place trades, and it does not manage money.
+      </p>
+      <h2>No promise of results</h2>
+      <p>
+        Results are hypothetical. We do not promise that a strategy will make money, that you will pass an evaluation,
+        or that a prop firm will fund or pay you. You are responsible for your own trading decisions.
+      </p>
+      <h2>Prop firms</h2>
+      <p>
+        We are not affiliated with any prop firm. Firms change their rules, and our description of a rule may be out of
+        date. The firm's own published rules always apply.
+      </p>
+      <h2>Your account</h2>
+      <ul>
+        <li>Keep your password private. You are responsible for activity on your account.</li>
+        <li>Give an email address that belongs to you.</li>
+        <li>Do not try to break, overload or get around limits on the service.</li>
+        <li>Do not resell or redistribute market data shown in the service.</li>
+      </ul>
+      <h2>Your strategies</h2>
+      <p>
+        The strategies you write remain yours. You allow us to store and process them so that we can run your tests and
+        show you the results.
+      </p>
+      <h2>To be completed with a lawyer</h2>
+      <p>
+        <strong>
+          [Legal entity, governing law, limits on liability, minimum age, ending an account, and how changes are
+          announced]
+        </strong>
+      </p>
+      <h2>Contact</h2>
+      <p>
+        <Contact />
+      </p>
+    </LegalPage>
+  )
+}
+
+export function PrivacyPage() {
+  return (
+    <LegalPage title="Privacy policy">
+      <p>This page describes what {brand.name} stores today and which companies help us run it.</p>
+      <h2>What we store</h2>
+      <ul>
+        <li>Your email address. Older accounts also have a username.</li>
+        <li>A scrambled (hashed) version of your password. We cannot read the original.</li>
+        <li>Whether you chose to receive product updates.</li>
+        <li>The strategies you test, the settings you choose, and the results.</li>
+      </ul>
+      <h2>Cookies</h2>
+      <p>
+        We use one cookie, which keeps you logged in. We do not use advertising or analytics cookies.
+      </p>
+      <h2>Who else handles your data</h2>
+      <ul>
+        <li>
+          <strong>Anthropic</strong> receives your strategy text and results, so its AI can write the test and explain
+          it.
+        </li>
+        <li>
+          <strong>E2B</strong> runs the generated test code in an isolated environment.
+        </li>
+        <li>
+          <strong>Market data providers</strong> receive the symbol and dates you ask for, not who you are.
+        </li>
+      </ul>
+      <p>We do not sell your personal information.</p>
+      <h2>Network addresses</h2>
+      <p>
+        We briefly keep your IP address in memory to limit repeated sign-in attempts. It may also appear in server logs.
+      </p>
+      <h2>To be completed with a lawyer</h2>
+      <p>
+        <strong>
+          [Legal entity, how long data is kept, where it is stored, your rights by region, and how to request a copy or
+          deletion]
+        </strong>
+      </p>
+      <h2>Contact</h2>
+      <p>
+        <Contact />
+      </p>
+    </LegalPage>
+  )
+}
+
+export function RiskPage() {
+  return (
+    <LegalPage title="Risk disclosure">
+      <p>
+        Trading futures carries a substantial risk of loss and is not suitable for everyone. You can lose more than you
+        first put in. Only trade with money you can afford to lose.
+      </p>
+      <h2>Results here are hypothetical</h2>
+      <p>
+        <strong>
+          [Insert the hypothetical performance statement from CFTC Rule 4.41, copied from the official source, and
+          confirm with a lawyer whether NFA Rule 2-29 also applies.]
+        </strong>
+      </p>
+      <p>In plain language, a backtest is limited because:</p>
+      <ul>
+        <li>No real trades were placed. Real fills, costs and delays will differ.</li>
+        <li>The strategy may have been chosen because it looked good on this data.</li>
+        <li>It cannot show how you would act during a losing streak.</li>
+        <li>Markets change, and past results do not predict future results.</li>
+      </ul>
+      <h2>Pass rates</h2>
+      <p>
+        A historical pass rate counts how many past start dates would have passed. It is not the probability that you
+        will pass an evaluation.
+      </p>
+      <h2>Not advice, not affiliated</h2>
+      <p>
+        {brand.name} is an educational tool, not financial advice. It is not affiliated with, endorsed by or sponsored by
+        any prop firm.
+      </p>
+    </LegalPage>
+  )
+}
+
+export function NotFoundPage() {
+  useDocumentTitle("Page not found")
+  return (
+    <main className="container-page flex min-h-dvh flex-col items-start justify-center">
+      <h1 className="h2">This page doesn't exist.</h1>
+      <p className="mt-3 mb-7 text-muted">The link may be old or mistyped.</p>
+      <Link to="/" className="btn-primary">
+        Go to the home page
+      </Link>
+    </main>
+  )
+}

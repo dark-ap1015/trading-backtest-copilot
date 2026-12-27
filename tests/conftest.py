@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.api import app  # noqa: E402
 from backend.db import Base, SessionLocal, engine  # noqa: E402
+from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signups_by_ip  # noqa: E402
 
 
 @pytest.fixture
@@ -35,5 +36,7 @@ def db():
 
 @pytest.fixture
 def client(db):
+    for limiter in (login_failures_by_account, login_failures_by_ip, signups_by_ip):
+        limiter.reset()
     with TestClient(app) as test_client:
         yield test_client

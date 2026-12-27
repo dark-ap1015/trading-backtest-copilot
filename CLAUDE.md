@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 is built and awaiting owner approval. Next: 1
+- **Current phase:** 0 is approved. 1 is built and awaiting owner approval. Next: 2
 
 ---
 
@@ -77,8 +77,8 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 
 | File | Does | Plan |
 |---|---|---|
-| `api.py` | All routes, auth, stdout parsing, ticker list, correlation | **Split** into routers; remove stdout parsing |
-| `auth.py` | bcrypt password hashing, user lookup | **Modify** (email login in phase 1) |
+| `api.py` | All routes, stdout parsing, ticker list, correlation | **Split** into routers; remove stdout parsing |
+| `auth.py`, `rate_limit.py` | Email login, bcrypt hashing; in-memory limits (single server only) | **Keep**; use the real client IP once behind a proxy |
 | `settings.py`, `db.py` | Settings from `.env`; SQLAlchemy engine | **Keep** |
 | `models.py` | `User`, `Backtest` | **Extend** using Alembic |
 | `classifier.py` | Claude picks timeframe and data source | **Replace** with the strategy parser |
@@ -87,28 +87,31 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | `data.py` | yfinance and Alpaca | **Replace** with a futures data layer |
 | `prompts.py` | All prompts | **Rewrite** |
 
-**Frontend** (`frontend/`, React 19 + Vite, TypeScript, all inline styles, no router)
+**Frontend** (`frontend/`, React 19 + Vite, TypeScript, Tailwind, react-router). Tokens and button styles are in `src/index.css`
 
 | File | Plan |
 |---|---|
-| `App.tsx` | Replace the state-based page switching with real routes |
-| `LoginForm.tsx`, `SignupForm.tsx` | Redesign (section 7) |
+| `App.tsx`, `session/` | Routes and login state. **Keep** |
+| `pages/Landing.tsx`, `AuthPage.tsx`, `LegalPage.tsx` | Built in phase 1. **Keep** |
+| `pages/Workspace.tsx` | The signed-in app; still the old flow. **Rebuild** in phase 5 |
+| `charts/` | Balance and floor chart, plus labelled sample numbers  |
 | `StrategyForm.tsx` | Becomes the strategy builder |
 | `ResultsView.tsx`, `TradeReplay.tsx` | Rebuild in the new workspace |
-| `HistoryPanel.tsx` | Keep the idea, restyle |
-| `CorrelationView.tsx`, `CorrelationHeatmap.tsx` | Remove from navigation; delete only after approval |
+| `HistoryPanel.tsx` | **Keep** |
+| `CorrelationView.tsx`, `CorrelationHeatmap.tsx` | Removed from navigation; delete only after approval |
 
 ### Known problems to fix
 - `/backtest` and `/correlation` are `async` but make blocking calls, which freezes the server for other users.
 - `/correlation` reuses saved runs by ticker and dates but ignores the strategy.
-- Trade return looks 100x too small in the UI (a fraction shown as a percent).
-- Max drawdown is shown in green.
-- There is no logout button. `<title>` is "frontend". The page has white edges from default body margins.
 - Each run executes `pip install` in a new E2B sandbox, which is slow.
 - The backtest pipeline itself has no tests. Phase 0 covers settings, login, migrations and basic screens only.
 
 Fixed in phase 0: missing dependencies, `.env` loading order, `create_all()`, the open `/trade-commentary` route,
-hardcoded URLs and the public session secret.
+hardcoded URLs and the public session secret. Fixed in phase 1: trade return percentages, drawdown colour, logout, page
+title and margins.
+
+`brand.inDevelopment` in `frontend/src/config/brand.ts` shows an "in development" notice on the landing page and app. Keep
+it on until prop rule testing works. The Risk page still needs the official CFTC Rule 4.41 wording (section 13).
 
 ---
 
@@ -419,8 +422,7 @@ simple background worker. On restart, mark interrupted runs as failed so none st
 | Status | Tool | Why |
 |---|---|---|
 | **Keep** | FastAPI, Pydantic, SQLAlchemy, Postgres, Anthropic, E2B, React, Vite | Already here and suitable. No need for Next.js or Supabase |
-| **Add in phase 1** | `react-router`, Tailwind CSS v4, Fontsource | Real URLs, responsive and focus styles |
-| **Added** | TypeScript (kept below 6.1 until `typescript-eslint` supports newer), Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
+| **Added** | `react-router`, Tailwind CSS v4, Fontsource, TypeScript (kept below 6.1 until `typescript-eslint` supports newer), Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
 | **Add in phase 2** | `databento`, `pyarrow`, `pandas_market_calendars` | Futures data, Parquet files, exchange calendar |
 | **Add in phase 5** | `lightweight-charts` | Price and equity charts. Its licence requires TradingView attribution |
 | **Remove when unused** | `vectorbt`, `yfinance`, `alpaca-py`, `recharts` | Replaced by later phases |
@@ -525,6 +527,8 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Decision | Default until decided |
 |---|---|
 | Final name | Floorline AI |
+| Logo | Option A, "Open steps" |
+| Support email | None yet, so contact links are hidden |
 | Portfolio project or paid product? | Build for real users; no payments yet |
 | Which presets at launch? | Topstep 50K, Apex 50K, Custom |
 | Correlation feature | Hide it; keep the code |

@@ -91,3 +91,8 @@ Tests use a temporary database and fake keys. They never touch your real data or
 2. Run `alembic revision --autogenerate -m "describe the change"`.
 3. Read the new file in `migrations/versions/` before running it.
 4. Run `alembic upgrade head`.
+
+## Rename the product
+
+Change the name, tagline and support email in `frontend/src/config/brand.ts`. The social preview image
+(`frontend/public/social-preview.png`) contains the name too, so it needs to be remade.
