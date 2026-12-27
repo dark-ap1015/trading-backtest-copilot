@@ -111,7 +111,8 @@ what carried it.
 - next_test: one single change worth testing next, and why the data points to it. Describe the change only. Do not predict its result.
 
 Rules:
-- Use only numbers that appear in the JSON, written the same way. Never calculate, estimate or round a new one.
+- Use only numbers that appear in the JSON. Never calculate, estimate or round a new one.
+- Write money with a dollar sign, commas and two decimals, such as $48,202.50 or -$1,160.00. Write times as 15:33 on 2023-01-04.
 - If there is a sizing comparison and size is the problem, use its real result.
 - Call it a historical pass rate. Never call it a probability or chance, and never say the strategy will pass or fail in future.
 - If warnings are given, let them limit how sure you sound.

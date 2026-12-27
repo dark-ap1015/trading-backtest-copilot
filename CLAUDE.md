@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is approved. 4 is built and awaiting owner approval. Next: 5
+- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is approved. 4 is built, works with the real services, and is awaiting owner approval. Next: 5
 
 ---
 
@@ -523,6 +523,26 @@ cheating signal function is rejected.
 
 **Phase 6: Launch readiness.** Verified presets, data licence, legal review, rate limits, secure cookies, error monitoring,
 backups, spend caps, deployment.
+
+### Still to check from earlier phases
+The cloud session that built phases 0 to 4 had no API keys and could not open these websites. Remove an item once it is done.
+
+Claude can do these on the owner's computer:
+- [ ] **CFTC Rule 4.41 wording:** copy it from the official site into the Risk page. Never write it from memory.
+- [ ] **CME contract specs:** check tick sizes and values for ES, MES, NQ and MNQ against CME's site.
+- [ ] **CME holiday hours:** check early closes (we use 13:00 ET for all of them) and 2025-01-09 (we treat it as closed).
+- [ ] **Firm rules:** read the full Topstep and Apex pages and fill the gaps in section 9.3. The owner then checks each value on the
+  firm's site before `verified_on` is set.
+- [ ] **Databento quote:** free, but needs `DATABENTO_API_KEY` in `.env`. Show the owner the price and wait for a yes before downloading.
+- [ ] **First real import:** after the owner buys data. Read the coverage report, and check that contracts switch at midnight UTC.
+- [ ] **Tests started from the website's routes with real keys,** including a final check. So far only the command line has been used.
+
+These need the owner:
+- [ ] Compare several real trades with a chart (the last part of phase 3).
+- [ ] Ask Databento about the display licence.
+- [ ] Check the name, domain and trademarks, and have a lawyer review the legal pages.
+
+On the owner's computer, never open, print or edit `.env`. Ask before running anything that costs money.
 
 ### Moving old data
 Keep old rows in `backtests`; put new runs in new tables. Show old runs as "Legacy" and read-only, or hide them, as the

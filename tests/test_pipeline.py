@@ -280,6 +280,7 @@ def review(**changes):
 
 def test_review_may_only_use_our_numbers():
     assert problems(review(), FACTS) == []
+    assert problems(review(cause="It lost -$1,234.50 at 09:58 on 2024-01-18."), FACTS) == []
     assert "42" in problems(review(verdict="It passed 42%."), FACTS)[0]
     assert "60" in problems(review(next_test="A wider stop would pass 60%."), FACTS)[0]
     assert problems(review(cause="It will likely pass next time."), FACTS)
