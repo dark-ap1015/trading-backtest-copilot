@@ -2,6 +2,7 @@
 
 import logging
 import secrets
+from pathlib import Path
 from typing import Literal
 
 from pydantic import model_validator
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://localhost/backtest_copilot"
     session_secret: str = ""
     cors_origins: str = "http://localhost:5173"
+    data_dir: Path = Path("data")
 
     @model_validator(mode="after")
     def _check_session_secret(self) -> "Settings":
@@ -48,6 +50,11 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def data_path(self) -> Path:
+        """Where price data lives. A relative DATA_DIR starts at the project root."""
+        return Path(__file__).resolve().parent.parent / self.data_dir
 
     @property
     def secure_cookies(self) -> bool:

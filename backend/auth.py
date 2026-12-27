@@ -1,10 +1,21 @@
-import bcrypt
-from sqlalchemy.orm import Session
-from backend.models import User
+from typing import Annotated
 
+import bcrypt
+from pydantic import BeforeValidator, EmailStr
+from sqlalchemy.orm import Session
+
+from backend.models import User
 
 # bcrypt only reads the first 72 bytes of a password.
 _BCRYPT_MAX_BYTES = 72
+
+
+def normalize_email(value: str) -> str:
+    """Emails are stored trimmed and lowercase, so the unique index ignores case."""
+    return value.strip().lower() if isinstance(value, str) else value
+
+
+NormalizedEmail = Annotated[EmailStr, BeforeValidator(normalize_email)]
 
 
 def _password_bytes(password: str) -> bytes:
@@ -20,19 +31,25 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return bcrypt.checkpw(_password_bytes(plain_password), hashed_password.encode("ascii"))
 
 
-def get_user_by_username(db: Session, username: str) -> User | None:
-    return db.query(User).filter(User.username == username).first()
+_UNUSED_HASH = hash_password("no account has this password")
 
 
 def get_user_by_email(db: Session, email: str) -> User | None:
-    return db.query(User).filter(User.email == email).first()
+    return db.query(User).filter(User.email == normalize_email(email)).first()
 
 
-def create_user(db: Session, username: str, email: str, password: str) -> User:
+def authenticate(db: Session, email: str, password: str) -> User | None:
+    user = get_user_by_email(db, email)
+    # Always check a hash, so response time does not reveal which emails have accounts.
+    matches = verify_password(password, user.hashed_password if user else _UNUSED_HASH)
+    return user if user and matches else None
+
+
+def create_user(db: Session, email: str, password: str, marketing_opt_in: bool = False) -> User:
     user = User(
-        username=username,
-        email=email,
+        email=normalize_email(email),
         hashed_password=hash_password(password),
+        marketing_opt_in=marketing_opt_in,
     )
     db.add(user)
     db.commit()

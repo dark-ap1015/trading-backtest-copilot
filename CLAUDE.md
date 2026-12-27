@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 is built and awaiting owner approval. Next: 1
+- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is built and awaiting owner approval. Next: 4
 
 ---
 
@@ -63,7 +63,7 @@ Never hardcode the name elsewhere in the frontend.
 - **Idea:** an equity line climbing in steps above a flat floor line. Two shapes only.
 - Deliver an SVG mark, a mark + wordmark lockup, a version for dark backgrounds, and a favicon.
 - It must be recognisable at 16px and work in one colour. No gradients, bulls, bears, rockets or candlesticks.
-- Show the owner 3 distinct options before finalising.
+- **Final:** "Open steps", chosen by the owner. Files are in `brand/`; the website uses `components/Logo.tsx`.
 
 ### Voice
 Direct, calm and specific, like a trader who has failed evaluations and learned from it. Short sentences.
@@ -77,38 +77,44 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 
 | File | Does | Plan |
 |---|---|---|
-| `api.py` | All routes, auth, stdout parsing, ticker list, correlation | **Split** into routers; remove stdout parsing |
-| `auth.py` | bcrypt password hashing, user lookup | **Modify** (email login in phase 1) |
+| `api.py` | All routes, stdout parsing, ticker list, correlation | **Split** into routers; remove stdout parsing |
+| `auth.py`, `rate_limit.py` | Email login, bcrypt hashing; in-memory limits (single server only) | **Keep**; use the real client IP once behind a proxy |
 | `settings.py`, `db.py` | Settings from `.env`; SQLAlchemy engine | **Keep** |
 | `models.py` | `User`, `Backtest` | **Extend** using Alembic |
 | `classifier.py` | Claude picks timeframe and data source | **Replace** with the strategy parser |
 | `backtest.py` | Claude writes a full vectorbt script; E2B runs it | **Replace**; keep the E2B and retry ideas |
 | `explainer.py` | Results summary and single-trade commentary | **Refocus** on prop rules |
-| `data.py` | yfinance and Alpaca | **Replace** with a futures data layer |
+| `data.py` | yfinance and Alpaca, for the old backtester | **Remove** in phase 4; `market_data/` replaces it |
 | `prompts.py` | All prompts | **Rewrite** |
+| `engine/` | Contracts, sessions, bars, `trades.py` (fills and costs), `evaluation.py` (prop rules, pass rate), `profiles.py` | **Keep** |
+| `presets/` | One JSON file per firm account and version | **Verify** before launch |
+| `market_data/` | Databento importer, checks, Parquet storage, synthetic bars, command line | **Keep** |
 
-**Frontend** (`frontend/`, React 19 + Vite, TypeScript, all inline styles, no router)
+**Frontend** (`frontend/`, React 19 + Vite, TypeScript, Tailwind, react-router). Tokens and button styles are in `src/index.css`
 
 | File | Plan |
 |---|---|
-| `App.tsx` | Replace the state-based page switching with real routes |
-| `LoginForm.tsx`, `SignupForm.tsx` | Redesign (section 7) |
+| `App.tsx`, `session/` | Routes and login state. **Keep** |
+| `pages/Landing.tsx`, `AuthPage.tsx`, `LegalPage.tsx` | Built in phase 1. **Keep** |
+| `pages/Workspace.tsx` | The signed-in app; still the old flow. **Rebuild** in phase 5 |
+| `charts/` | Balance and floor chart, plus labelled sample numbers. **Keep** |
 | `StrategyForm.tsx` | Becomes the strategy builder |
 | `ResultsView.tsx`, `TradeReplay.tsx` | Rebuild in the new workspace |
-| `HistoryPanel.tsx` | Keep the idea, restyle |
-| `CorrelationView.tsx`, `CorrelationHeatmap.tsx` | Remove from navigation; delete only after approval |
+| `HistoryPanel.tsx` | **Keep** |
+| `CorrelationView.tsx`, `CorrelationHeatmap.tsx` | Removed from navigation; delete only after approval |
 
 ### Known problems to fix
 - `/backtest` and `/correlation` are `async` but make blocking calls, which freezes the server for other users.
 - `/correlation` reuses saved runs by ticker and dates but ignores the strategy.
-- Trade return looks 100x too small in the UI (a fraction shown as a percent).
-- Max drawdown is shown in green.
-- There is no logout button. `<title>` is "frontend". The page has white edges from default body margins.
 - Each run executes `pip install` in a new E2B sandbox, which is slow.
 - The backtest pipeline itself has no tests. Phase 0 covers settings, login, migrations and basic screens only.
 
 Fixed in phase 0: missing dependencies, `.env` loading order, `create_all()`, the open `/trade-commentary` route,
-hardcoded URLs and the public session secret.
+hardcoded URLs and the public session secret. Fixed in phase 1: trade return percentages, drawdown colour, logout, page
+title and margins.
+
+`brand.inDevelopment` in `frontend/src/config/brand.ts` shows an "in development" notice on the landing page and app. Keep
+it on until prop rule testing works. The Risk page still needs the official CFTC Rule 4.41 wording (section 13).
 
 ---
 
@@ -301,20 +307,26 @@ Check against CME's contract specs before release. Commission is a user-editable
 
 Fields: `id`, `firm`, `label`, `account_size`, `profit_target`, `max_drawdown`,
 `drawdown_mode` (`eod_trailing` | `intraday_trailing` | `static`), `drawdown_lock_balance` (nullable), `daily_loss_limit`
-(nullable), `daily_loss_action` (`stop_for_day` | `fail`), `consistency_pct` (nullable), `consistency_basis`
-(`profit_target` | `total_profit`), `min_trading_days`, `max_calendar_days` (nullable), `max_minis`, `max_micros`,
+(nullable), `daily_loss_action` (`stop_for_day` | `fail`), `consistency_pct` (nullable), `min_trading_days`, `max_calendar_days` (nullable), `max_minis`, `max_micros`,
 `flat_by_et`, `source_url`, `verified_on`.
 
 Store presets as versioned files, save the full profile with every run so old results never change, and show
 `verified_on` to users. **A preset cannot be shown publicly until its values are checked on the firm's own site.**
 
-Starting points only. These came from third-party articles in December 2026 and are **not verified**:
+Presets are in `backend/presets/`. Their values came from search summaries of the firms' own help pages in December 2026.
+**Nobody has read those pages in full, so every preset has an empty `verified_on` and `public_presets()` returns none.**
 
-| 50K evaluation | Target | Max drawdown | Daily loss | Consistency | Unclear |
-|---|---|---|---|---|---|
-| Topstep | $3,000 | $2,000, trails end-of-day balance, checked live, locks at $50,000 | Optional $1,000, stops the day | Best day at most 55% of target; going over raises the target | Flat time (one source: 15:10 CT) |
-| Apex, end-of-day | $3,000 | $2,000, end-of-day trailing | $1,000 | None reported in evaluation | Where the floor stops trailing |
-| Apex, intraday | $3,000 | $2,000, trails the live peak | None | None reported in evaluation | Where it stops trailing; may differ by platform |
+| 50K evaluation | Target | Drawdown | Daily loss | Consistency | Size | Still unknown |
+|---|---|---|---|---|---|---|
+| Topstep | $3,000 | $2,000 end-of-day, locks at $50,000 | Optional $1,000, off in the preset | Best day at most 55% | 5 minis or 50 micros | Whether there is a time limit |
+| Apex, end-of-day | $3,000 | $2,000 end-of-day, locks at $53,000 on some platforms | $1,000, stops the day | None | 6 minis | Micro limit, flat time |
+| Apex, intraday | $3,000 | $2,000 intraday, no lock on Tradovate | None | None | Unknown | Contract limits, time limit, flat time |
+
+Topstep must be flat by 16:10 ET. Apex's end-of-day evaluation lasts 30 calendar days. To change a preset, add a file with a
+higher version; never edit an old one. An unknown contract limit stops the run instead of being guessed.
+
+`consistency_basis` was dropped. "Best day over 55% of the target raises the target to best day / 0.55" and "best day at most
+55% of total profit" give the same verdict once the target is reached.
 
 Always offer **Custom**. Firm names are used only to describe rules: no firm logos and no implied partnership.
 
@@ -335,6 +347,16 @@ Run on every 1-minute bar while a position is open, including unrealized P&L and
 the worst: the stop fills before the target, and the favourable extreme raises an intraday floor before the adverse
 move is tested. Cap the adverse move at the stop when the stop would have closed the trade. Also run the favourable
 order. If the verdict differs, tell the user it depends on data finer than 1 minute, and show the range.
+
+How phase 3 does this (`backend/engine/trades.py`, `evaluation.py`):
+- A trade depends only on prices, so trades are built once and every start date replays them against the account rules.
+- Positions close at the open of the minute before the flat time. If bars run out first, they close at the last price.
+- A signal is skipped, and counted, when there is no bar within 5 minutes, price is already past the stop or target, or a
+  position is open.
+- Breakeven and trailing stops move at the end of a minute and count from the next one.
+- Entry commission counts from the fill. Exit commission and slippage count when the position closes.
+- Passing is checked after each closed trade. Some firms may only confirm it at the end of the day.
+- Raise `ENGINE_VERSION` when a change could alter any result, and save it with every run.
 
 ### 9.5 Pass rate
 - Simulate a new evaluation starting on **each trading day** in the data, using the same confirmed strategy.
@@ -419,9 +441,7 @@ simple background worker. On restart, mark interrupted runs as failed so none st
 | Status | Tool | Why |
 |---|---|---|
 | **Keep** | FastAPI, Pydantic, SQLAlchemy, Postgres, Anthropic, E2B, React, Vite | Already here and suitable. No need for Next.js or Supabase |
-| **Add in phase 1** | `react-router`, Tailwind CSS v4, Fontsource | Real URLs, responsive and focus styles |
-| **Added** | TypeScript (kept below 6.1 until `typescript-eslint` supports newer), Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
-| **Add in phase 2** | `databento`, `pyarrow`, `pandas_market_calendars` | Futures data, Parquet files, exchange calendar |
+| **Added** | `databento`, `pyarrow`, `pandas_market_calendars` (futures data, Parquet files, exchange calendar), `react-router`, Tailwind CSS v4, Fontsource, TypeScript (kept below 6.1 until `typescript-eslint` supports newer), Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
 | **Add in phase 5** | `lightweight-charts` | Price and equity charts. Its licence requires TradingView attribution |
 | **Remove when unused** | `vectorbt`, `yfinance`, `alpaca-py`, `recharts` | Replaced by later phases |
 
@@ -447,6 +467,16 @@ costs. Until then, keep the app private. This could affect the whole business mo
   like a price move: flag roll days, and calculate prior-day levels from the same contract.
 - Validate on import: gaps, duplicates, zero or bad prices, session boundaries. Report coverage; never fill silently.
 - For development, use a small generated dataset, clearly named synthetic. Never show its results as real.
+
+How phase 2 does this (`backend/market_data/`):
+- Databento's continuous contract (`ES.v.0`) is expected to switch at midnight UTC, inside a trading day. On a roll day we
+  keep only the new contract, so the first hour or two is left out and counted.
+- Prior-day levels are empty on a roll day, because we don't have the new contract's previous day. Do not fill them with the
+  old contract. "Prior day" means the last day the US stock market was open.
+- Bars outside the calendar's hours are left out and listed by date. The calendar closes every early day at 13:00 ET and
+  shows 2025-01-09 as closed; check both against the first real import and CME's holiday notices.
+- A day is "incomplete" with more than 2 regular-hours minutes missing or any gap over 60 minutes.
+- An import with more than 1% bad bars is refused. `data_version` changes when any stored bar changes; save it with runs.
 
 ---
 
@@ -507,6 +537,8 @@ alembic upgrade head                                    # apply database changes
 alembic revision --autogenerate -m "describe change"    # create one after editing models.py
 pytest
 ruff check .
+python -m backend.market_data --help                    # futures data tools
+python -m backend.engine --help                         # run the example strategy through the engine
 
 # From frontend/
 npm run dev          # http://localhost:5173
@@ -525,8 +557,9 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Decision | Default until decided |
 |---|---|
 | Final name | Floorline AI |
+| Support email | None yet, so contact links are hidden |
 | Portfolio project or paid product? | Build for real users; no payments yet |
-| Which presets at launch? | Topstep 50K, Apex 50K, Custom |
+| Which presets at launch? | Topstep 50K, Apex 50K, Custom. None shown until verified |
 | Correlation feature | Hide it; keep the code |
 | Old backtests | Keep, labelled Legacy |
 | Free run limit | 5 per user per day |

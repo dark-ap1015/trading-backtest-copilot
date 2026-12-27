@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+
+/* Design tokens. See CLAUDE.md section 5 before changing any of these. */
+@theme {
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-ink: #101828;
+  --color-muted: #4a5568;
+  --color-border-strong: #7b8794;
+  --color-line: #dfe3e8;
+  --color-brand: #143a6b;
+  --color-brand-tint: #e3ecf7;
+  --color-navy: #0c2340;
+  --color-cta: #ffb020;
+  --color-cta-hover: #f29f05;
+  --color-profit: #0b7a53;
+  --color-loss: #c0262d;
+
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-display: "Archivo Variable", system-ui, sans-serif;
+
+  --radius-control: 8px;
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 32px rgb(16 24 40 / 0.08);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 88px;
+  }
+  body {
+    @apply bg-canvas font-sans text-base leading-[1.6] text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold text-balance;
+  }
+  button,
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+  .on-navy :focus-visible {
+    outline-color: var(--color-surface);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+@layer components {
+  .h1 {
+    @apply text-[38px] leading-[1.05] tracking-tight lg:text-[60px];
+  }
+  .h2 {
+    @apply text-[28px] leading-[1.15] tracking-tight lg:text-[38px];
+  }
+  .h3 {
+    @apply text-xl leading-[1.3] lg:text-[22px];
+  }
+  .lead {
+    @apply text-lg leading-normal text-muted lg:text-xl;
+  }
+  .container-page {
+    @apply mx-auto w-full max-w-[1200px] px-5 md:px-8;
+  }
+  .section {
+    @apply py-14 lg:py-24;
+  }
+  /* Primary: one per screen. Secondary: solid tint. There is no outline button. */
+  .btn-primary,
+  .btn-secondary {
+    @apply inline-flex min-h-12 items-center justify-center rounded-control px-6 py-2.5 text-center font-semibold transition-colors;
+  }
+  .btn-primary {
+    @apply bg-cta text-ink hover:bg-cta-hover disabled:bg-line disabled:text-muted;
+  }
+  .btn-secondary {
+    @apply bg-brand-tint text-brand hover:bg-[#d2e0f2] disabled:bg-line disabled:text-muted;
+  }
+  .link {
+    @apply font-medium text-brand underline underline-offset-4 hover:decoration-2;
+  }
+  .nav-link {
+    @apply inline-flex min-h-11 items-center font-medium text-ink hover:text-brand hover:underline hover:underline-offset-4;
+  }
+  .field {
+    @apply min-h-12 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-muted aria-invalid:border-2 aria-invalid:border-loss;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-semibold;
+  }
+  .sample-tag {
+    @apply inline-block rounded bg-brand-tint px-2 py-0.5 text-sm font-semibold text-brand;
+  }
+}

@@ -10,6 +10,8 @@ os.environ.update(
     ENVIRONMENT="test",
     DATABASE_URL=f"sqlite:///{Path(_tmp.name) / 'test.db'}",
     SESSION_SECRET="test-secret-" + "x" * 32,
+    DATA_DIR=str(Path(_tmp.name) / "data"),
+    DATABENTO_API_KEY="not-a-real-key",
     CORS_ORIGINS="http://localhost:5173",
     ANTHROPIC_API_KEY="not-a-real-key",
     E2B_API_KEY="not-a-real-key",
@@ -22,6 +24,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.api import app  # noqa: E402
 from backend.db import Base, SessionLocal, engine  # noqa: E402
+from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signups_by_ip  # noqa: E402
 
 
 @pytest.fixture
@@ -35,5 +38,7 @@ def db():
 
 @pytest.fixture
 def client(db):
+    for limiter in (login_failures_by_account, login_failures_by_ip, signups_by_ip):
+        limiter.reset()
     with TestClient(app) as test_client:
         yield test_client

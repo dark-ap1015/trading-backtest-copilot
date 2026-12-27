@@ -1,0 +1,25 @@
+{
+  "id": "topstep-50k",
+  "version": 1,
+  "account_size": 50000,
+  "profit_target": 3000,
+  "max_drawdown": 2000,
+  "firm": "Topstep",
+  "label": "Topstep 50K Trading Combine",
+  "drawdown_mode": "eod_trailing",
+  "drawdown_lock_balance": 50000,
+  "daily_loss_limit": null,
+  "consistency_pct": 55,
+  "min_trading_days": 0,
+  "max_calendar_days": null,
+  "max_minis": 5,
+  "max_micros": 50,
+  "flat_by_et": "16:10",
+  "source_url": "https://help.topstep.com/en/articles/8284197-trading-combine-parameters",
+  "notes": [
+    "Read from search summaries of Topstep's help pages in December 2026, not yet checked by a person.",
+    "A $1,000 daily loss limit is optional and is left off here.",
+    "No general time limit was found."
+  ],
+  "verified_on": null
+}

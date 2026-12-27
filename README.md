@@ -69,6 +69,46 @@ cd frontend && npm install
 
 `alembic upgrade head` is safe on a database made before migrations were added. It keeps your accounts and backtests.
 
+## Futures data
+
+Prices are stored in `data/`, which is never committed. Run these from the project root with the virtual environment
+active. Dates are trading days, and both ends are included.
+
+To develop without buying anything, make random bars. They are stored separately from real ones:
+
+```bash
+python -m backend.market_data synthetic ES NQ --start 2023-01-02 --end 2024-12-31
+```
+
+For real prices, add `DATABENTO_API_KEY` to `.env`, then ask for the exact price. This is free:
+
+```bash
+python -m backend.market_data quote ES MES NQ MNQ --start 2023-01-03 --end 2024-12-31
+```
+
+Downloading **costs money**. It stops before buying a symbol that would go over your limit, and it won't buy the same
+file twice:
+
+```bash
+python -m backend.market_data download ES --start 2023-01-03 --end 2024-12-31 --max-cost 5
+python -m backend.market_data import ES --start 2023-01-03 --end 2024-12-31
+```
+
+`import` prints a coverage report: missing days, gaps, contract rolls and any bars it left out. Nothing is filled in. To
+see it again, run `python -m backend.market_data report ES`.
+
+## Try the engine
+
+This runs one built-in example strategy (an opening range breakout) through an evaluation, starting on every trading day.
+Make the synthetic data above first. `--commission` is dollars per contract, per side; use your own broker's figure.
+
+```bash
+python -m backend.engine ES --preset topstep-50k --commission 2.50
+```
+
+Synthetic prices are random, so the result says nothing about a real strategy. After importing real prices, add
+`--source databento --trades 20` to list trades you can check against a chart.
+
 ## Check your changes
 
 ```bash
@@ -91,3 +131,8 @@ Tests use a temporary database and fake keys. They never touch your real data or
 2. Run `alembic revision --autogenerate -m "describe the change"`.
 3. Read the new file in `migrations/versions/` before running it.
 4. Run `alembic upgrade head`.
+
+## Rename the product
+
+Change the name, tagline and support email in `frontend/src/config/brand.ts`. The social preview image
+(`frontend/public/social-preview.png`) and the logo files in `brand/` contain the name too, so they need to be remade.

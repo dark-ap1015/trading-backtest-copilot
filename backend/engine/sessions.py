@@ -1,0 +1,63 @@
+"""CME equity index trading days, in Eastern time so daylight saving is handled.
+
+A trading day opens at 18:00 ET the evening before and closes at 17:00 ET, so Sunday
+evening belongs to Monday. Holidays and early closes come from pandas_market_calendars.
+"""
+
+from functools import lru_cache
+
+import pandas as pd
+import pandas_market_calendars as mcal
+
+EASTERN = "America/New_York"
+_RTH_OPEN = pd.Timedelta(hours=9, minutes=30)
+_RTH_CLOSE = pd.Timedelta(hours=16)
+_FULL_CLOSE = pd.Timedelta(hours=17)
+
+
+@lru_cache(maxsize=32)
+def _schedule(start: str, end: str) -> pd.DataFrame:
+    raw = mcal.get_calendar("CME_Equity").schedule(start, end, market_times="all")
+    days = raw.index
+    midnight = days.tz_localize(EASTERN)
+
+    out = pd.DataFrame(index=days.rename("trading_day"))
+    out["open"] = raw["market_open"]
+    out["close"] = raw["market_close"]
+    # Until June 2021 trading paused from 16:15 to 16:30 ET. Where start == end there was no pause.
+    out["break_start"] = raw["break_start"]
+    out["break_end"] = raw["break_end"]
+
+    # Add hours to the clock time, not to midnight, so 09:30 stays 09:30 on every date.
+    rth_open = (days + _RTH_OPEN).tz_localize(EASTERN).tz_convert("UTC")
+    rth_close = (days + _RTH_CLOSE).tz_localize(EASTERN).tz_convert("UTC")
+    out["rth_open"] = rth_open
+    out["rth_close"] = out["close"].where(out["close"] < rth_close, rth_close)
+    no_rth = out["close"] <= out["rth_open"]  # e.g. a Good Friday that shuts at 09:15 ET
+    out.loc[no_rth, ["rth_open", "rth_close"]] = pd.NaT
+
+    out["early_close"] = (out["close"].dt.tz_convert(EASTERN) - midnight) < _FULL_CLOSE
+    out["stocks_open"] = days.isin(mcal.get_calendar("NYSE").valid_days(start, end, tz=None))
+    return out
+
+
+def session_schedule(start, end) -> pd.DataFrame:
+    """One row per trading day from start to end, both included. Times are UTC.
+
+    Columns: open, close, break_start, break_end, rth_open, rth_close (both empty when the
+    day shuts before 09:30), early_close, and stocks_open (False on US stock holidays).
+    """
+    first, last = pd.Timestamp(start), pd.Timestamp(end)
+    if first > last:
+        raise ValueError("The start date is after the end date")
+    return _schedule(str(first.date()), str(last.date())).copy()
+
+
+def assign_trading_days(ts: pd.Series, schedule: pd.DataFrame) -> pd.Series:
+    """The trading day each bar start belongs to, or NaT when the market was closed."""
+    utc = pd.DatetimeIndex(ts)
+    position = schedule["open"].searchsorted(utc, side="right") - 1
+    row = schedule.iloc[position.clip(min=0)]
+    inside = (position >= 0) & (utc < pd.DatetimeIndex(row["close"]))
+    paused = (utc >= pd.DatetimeIndex(row["break_start"])) & (utc < pd.DatetimeIndex(row["break_end"]))
+    return pd.Series(row.index, index=ts.index).where(inside & ~paused)

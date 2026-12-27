@@ -18,6 +18,12 @@ function formatValue(val: string | undefined): string {
   return num.toLocaleString(undefined, { maximumFractionDigits: 2 })
 }
 
+/** The backtest reports returns as fractions, so 0.05 means 5%. */
+function formatReturn(val: string | undefined): string {
+  const num = Number(val)
+  return val === undefined || Number.isNaN(num) ? "—" : `${formatValue(String(num * 100))}%`
+}
+
 export default function TradeReplay({ trades, strategy, ticker }: TradeReplayProps) {
   const [index, setIndex] = useState(0)
   const [commentary, setCommentary] = useState<string | null>(null)
@@ -55,8 +61,8 @@ export default function TradeReplay({ trades, strategy, ticker }: TradeReplayPro
 
   return (
     <div style={{
-      background: "#1e293b",
-      border: "1px solid #334155",
+      background: "var(--color-surface)",
+      border: "1px solid var(--color-line)",
       borderRadius: "12px",
       padding: "1.5rem",
       marginBottom: "2rem",
@@ -66,39 +72,39 @@ export default function TradeReplay({ trades, strategy, ticker }: TradeReplayPro
         display: "flex", justifyContent: "space-between",
         alignItems: "center", marginBottom: "1.25rem"
       }}>
-        <h2 style={{ margin: 0, fontSize: "1rem", color: "#94a3b8" }}>
+        <h2 style={{ margin: 0, fontSize: "1rem", color: "var(--color-muted)" }}>
           Trade Replay
         </h2>
-        <span style={{ fontSize: "0.85rem", color: "#64748b" }}>
+        <span style={{ fontSize: "0.875rem", color: "var(--color-muted)" }}>
           Trade {index + 1} of {trades.length}
         </span>
       </div>
 
       {/* Trade card */}
       <div style={{
-        background: "#0f172a",
+        background: "var(--color-canvas)",
         borderRadius: "10px",
         padding: "1.25rem",
         marginBottom: "1.25rem",
-        border: `1px solid ${isWin ? "#16653480" : "#7f1d1d80"}`,
+        border: `1px solid ${isWin ? "var(--color-profit)" : "var(--color-loss)"}`,
       }}>
         <div style={{
           display: "flex", justifyContent: "space-between",
           alignItems: "center", marginBottom: "1rem"
         }}>
           <span style={{
-            fontSize: "0.8rem", fontWeight: 600,
+            fontSize: "0.875rem", fontWeight: 600,
             padding: "0.25rem 0.6rem", borderRadius: "6px",
-            background: isWin ? "#16653430" : "#7f1d1d30",
-            color: isWin ? "#4ade80" : "#f87171",
+            background: isWin ? "#e2f3ec" : "#fdecec",
+            color: isWin ? "var(--color-profit)" : "var(--color-loss)",
           }}>
             {isWin ? "WIN" : "LOSS"} · {trade["Direction"] ?? "—"}
           </span>
           <span style={{
             fontSize: "1.1rem", fontWeight: 700,
-            color: isWin ? "#4ade80" : "#f87171",
+            color: isWin ? "var(--color-profit)" : "var(--color-loss)",
           }}>
-            {formatValue(trade["Return"])}%
+            {formatReturn(trade["Return"])}
           </span>
         </div>
 
@@ -107,32 +113,32 @@ export default function TradeReplay({ trades, strategy, ticker }: TradeReplayPro
           gap: "0.75rem", fontSize: "0.9rem"
         }}>
           <div>
-            <div style={{ color: "#64748b", fontSize: "0.78rem" }}>Entry</div>
-            <div style={{ color: "#e2e8f0" }}>
+            <div style={{ color: "var(--color-muted)", fontSize: "0.875rem" }}>Entry</div>
+            <div style={{ color: "var(--color-ink)" }}>
               {trade["Entry Timestamp"]?.slice(0, 16) ?? "—"}
             </div>
-            <div style={{ color: "#94a3b8" }}>
+            <div style={{ color: "var(--color-muted)" }}>
               @ {formatValue(trade["Avg Entry Price"])}
             </div>
           </div>
           <div>
-            <div style={{ color: "#64748b", fontSize: "0.78rem" }}>Exit</div>
-            <div style={{ color: "#e2e8f0" }}>
+            <div style={{ color: "var(--color-muted)", fontSize: "0.875rem" }}>Exit</div>
+            <div style={{ color: "var(--color-ink)" }}>
               {trade["Exit Timestamp"]?.slice(0, 16) ?? "—"}
             </div>
-            <div style={{ color: "#94a3b8" }}>
+            <div style={{ color: "var(--color-muted)" }}>
               @ {formatValue(trade["Avg Exit Price"])}
             </div>
           </div>
           <div>
-            <div style={{ color: "#64748b", fontSize: "0.78rem" }}>P&L</div>
-            <div style={{ color: isWin ? "#4ade80" : "#f87171" }}>
+            <div style={{ color: "var(--color-muted)", fontSize: "0.875rem" }}>P&L</div>
+            <div style={{ color: isWin ? "var(--color-profit)" : "var(--color-loss)" }}>
               ${formatValue(trade["PnL"])}
             </div>
           </div>
           <div>
-            <div style={{ color: "#64748b", fontSize: "0.78rem" }}>Duration</div>
-            <div style={{ color: "#e2e8f0" }}>
+            <div style={{ color: "var(--color-muted)", fontSize: "0.875rem" }}>Duration</div>
+            <div style={{ color: "var(--color-ink)" }}>
               {trade["Duration"] ?? "—"}
             </div>
           </div>
@@ -142,9 +148,9 @@ export default function TradeReplay({ trades, strategy, ticker }: TradeReplayPro
       {/* Commentary section */}
       {commentary ? (
         <div style={{
-          background: "#0f172a", borderRadius: "8px",
+          background: "var(--color-canvas)", borderRadius: "8px",
           padding: "1rem", marginBottom: "1.25rem",
-          color: "#cbd5e1", fontSize: "0.9rem", lineHeight: 1.6,
+          color: "var(--color-ink)", fontSize: "0.9rem", lineHeight: 1.6,
         }}>
           {commentary}
         </div>
@@ -152,13 +158,7 @@ export default function TradeReplay({ trades, strategy, ticker }: TradeReplayPro
         <button
           onClick={fetchCommentary}
           disabled={loadingCommentary}
-          style={{
-            width: "100%", padding: "0.6rem",
-            background: "transparent", border: "1px solid #334155",
-            borderRadius: "8px", color: "#94a3b8",
-            cursor: loadingCommentary ? "wait" : "pointer",
-            fontSize: "0.85rem", marginBottom: "1.25rem",
-          }}
+          className="btn-secondary mb-5 w-full"
         >
           {loadingCommentary ? "Analyzing trade..." : "Click for more info"}
         </button>
@@ -169,26 +169,14 @@ export default function TradeReplay({ trades, strategy, ticker }: TradeReplayPro
         <button
           onClick={() => goTo(index - 1)}
           disabled={index === 0}
-          style={{
-            flex: 1, padding: "0.6rem",
-            background: index === 0 ? "#1e293b" : "#334155",
-            border: "1px solid #334155", borderRadius: "8px",
-            color: index === 0 ? "#475569" : "#e2e8f0",
-            cursor: index === 0 ? "not-allowed" : "pointer",
-          }}
+          className="btn-secondary flex-1"
         >
           ← Previous
         </button>
         <button
           onClick={() => goTo(index + 1)}
           disabled={index === trades.length - 1}
-          style={{
-            flex: 1, padding: "0.6rem",
-            background: index === trades.length - 1 ? "#1e293b" : "#334155",
-            border: "1px solid #334155", borderRadius: "8px",
-            color: index === trades.length - 1 ? "#475569" : "#e2e8f0",
-            cursor: index === trades.length - 1 ? "not-allowed" : "pointer",
-          }}
+          className="btn-secondary flex-1"
         >
           Next →
         </button>
