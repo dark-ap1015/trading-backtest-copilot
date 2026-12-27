@@ -489,10 +489,12 @@ How phase 2 does this (`backend/market_data/`):
   keep only the new contract, so the first hour or two is left out and counted.
 - Prior-day levels are empty on a roll day, because we don't have the new contract's previous day. Do not fill them with the
   old contract. "Prior day" means the last day the US stock market was open.
-- Bars outside the calendar's hours are left out and listed by date. The calendar closes every early day at 13:00 ET and
-  showed 2025-01-09 as closed.
-  `sessions.py` overrides that day: CME equity futures traded until 09:30 ET. Some sources say the day after Thanksgiving
-  and Christmas Eve close at 13:15 ET; check early closes against the first real import and CME's holiday notices.
+- Bars outside the calendar's hours are left out and listed by date. `sessions.py` corrects the library where real bars
+  showed it wrong: 2025-01-09 traded until 09:30 ET, and the day after Thanksgiving, Christmas Eve and July 3 close at
+  13:15 ET. The list is by date (2022 to 2026), so add new years.
+- First real import (December 2026): ES, MES, NQ, MNQ from 2022-01-03 to 2026-12-24, $25.76. Contracts switch at
+  00:00 UTC. The long gap on 2025-11-28 is CME's data centre outage. Databento marks some days as reduced quality.
+  Its licence limits this data to internal use: showing it to app users needs permission.
 - A day is "incomplete" with more than 2 regular-hours minutes missing or any gap over 60 minutes.
 - An import with more than 1% bad bars is refused. `data_version` changes when any stored bar changes; save it with runs.
 
@@ -538,16 +540,14 @@ backups, spend caps, deployment.
 The cloud session that built phases 0 to 4 had no API keys and could not open these websites. Remove an item once it is done.
 
 Claude can do these on the owner's computer:
-- [ ] **CME early closes:** 13:00 ET or 13:15 ET on some days (section 11). CME's site did not load for automated requests.
 - [ ] **Apex gaps:** micro limit, flat time, floor lock and daily loss action. These are on other Apex help pages.
-- [ ] **Databento quote:** free, but needs `DATABENTO_API_KEY` in `.env`. Show the owner the price and wait for a yes before downloading.
-- [ ] **First real import:** after the owner buys data. Read the coverage report, and check that contracts switch at midnight UTC.
 
 These need the owner:
 - [ ] Check each preset value on the firm's site, so `verified_on` can be set. For Apex, open the pages in a browser.
-- [ ] Open CME's four contract spec pages and holiday calendar.
+- [ ] Open CME's four contract spec pages.
 - [ ] Compare several real trades with a chart (the last part of phase 3).
-- [ ] Ask Databento about the display licence.
+- [ ] Databento display licence: the owner emailed them in December 2026. Waiting for a reply. Until then, real data
+  stays private and is not sent to E2B or Anthropic.
 - [ ] Check the name, domain and trademarks, and have a lawyer review the legal pages.
 
 On the owner's computer, never open, print or edit `.env`. Ask before running anything that costs money.

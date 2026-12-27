@@ -111,7 +111,7 @@ def test_bars_after_an_early_close_are_reported():
     late = frame.tail(5).assign(ts=lambda f: f["ts"] + pd.Timedelta(minutes=5))
     bars, report = clean_bars(pd.concat([frame, late]), ES, "synthetic", "2024-11-29", "2024-11-29")
     assert report.outside_hours == {"2024-11-29": 5}
-    assert len(bars) == 19 * 60
+    assert len(bars) == 19 * 60 + 15
     assert "calendar may be wrong" in report.summary()
 
 

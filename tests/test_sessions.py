@@ -55,7 +55,7 @@ def test_early_close_after_thanksgiving():
     session = day("2024-11-29")
     assert session["early_close"]
     assert session["stocks_open"]
-    assert session["rth_close"] == session["close"] == utc("2024-11-29 18:00")
+    assert session["rth_close"] == session["close"] == utc("2024-11-29 18:15")
     assert not day("2024-12-02")["early_close"]
 
 
