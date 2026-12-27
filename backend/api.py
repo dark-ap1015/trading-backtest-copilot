@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -10,15 +12,25 @@ from pydantic import BaseModel, Field
 from backend.db import get_db
 from backend.settings import settings
 from backend.models import User, Backtest
-from backend.auth import NormalizedEmail, authenticate, create_user, get_user_by_email
+from backend.auth import NormalizedEmail, authenticate, create_user, get_current_user, get_user_by_email
 from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signups_by_ip
 
 from backend.classifier import classify_strategy
 from backend.data import fetch_data
 from backend.backtest import generate_code, run_code
 from backend.explainer import explain_results, explain_trade
+from backend.pipeline import worker
+from backend.runs_api import router as runs_router
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    worker.fail_interrupted_runs()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
+app.include_router(runs_router)
 
 app.add_middleware(
     SessionMiddleware,
@@ -50,16 +62,6 @@ class LoginRequest(BaseModel):
 class UserResponse(BaseModel):
     id: int
     email: str
-
-
-def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
-    user_id = request.session.get("user_id")
-    if user_id is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
-        raise HTTPException(status_code=401, detail="User not found")
-    return user
 
 
 def _client_ip(request: Request) -> str:
@@ -151,7 +153,7 @@ class BacktestHistoryItem(BaseModel):
 
 
 @app.post("/backtest", response_model=BacktestResponse)
-async def run_backtest(
+def run_backtest(
     req: BacktestRequest,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -266,7 +268,7 @@ class TradeCommentaryResponse(BaseModel):
 
 
 @app.post("/trade-commentary", response_model=TradeCommentaryResponse)
-async def trade_commentary(
+def trade_commentary(
     req: TradeCommentaryRequest,
     user: User = Depends(get_current_user),
 ):
@@ -436,7 +438,7 @@ class CorrelationResponse(BaseModel):
 # ── Correlation endpoint ──────────────────────────────────────────────────────
 
 @app.post("/correlation", response_model=CorrelationResponse)
-async def run_correlation(
+def run_correlation(
     req: CorrelationRequest,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

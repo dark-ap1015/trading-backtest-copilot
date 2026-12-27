@@ -16,13 +16,20 @@ _MIN_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_ignore_empty=True, hide_input_in_errors=True)
+    model_config = SettingsConfigDict(env_ignore_empty=True, protected_namespaces=(), hide_input_in_errors=True)
 
     environment: Literal["development", "test", "production"] = "development"
     database_url: str = "postgresql://localhost/backtest_copilot"
     session_secret: str = ""
     cors_origins: str = "http://localhost:5173"
     data_dir: Path = Path("data")
+    market_data_source: Literal["synthetic", "databento"] = "synthetic"
+    model_code: str = "claude-opus-5-6"
+    model_text: str = "claude-sonnet-5-6"
+    model_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    e2b_template: str = "strategy-signals"
+    runs_per_day: int = 5
+    drafts_per_day: int = 40
 
     @model_validator(mode="after")
     def _check_session_secret(self) -> "Settings":

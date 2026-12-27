@@ -1,9 +1,11 @@
 from typing import Annotated
 
 import bcrypt
+from fastapi import Depends, HTTPException, Request
 from pydantic import BeforeValidator, EmailStr
 from sqlalchemy.orm import Session
 
+from backend.db import get_db
 from backend.models import User
 
 # bcrypt only reads the first 72 bytes of a password.
@@ -54,4 +56,14 @@ def create_user(db: Session, email: str, password: str, marketing_opt_in: bool =
     db.add(user)
     db.commit()
     db.refresh(user)
+    return user
+
+
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    user_id = request.session.get("user_id")
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
     return user

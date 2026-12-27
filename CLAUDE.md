@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is built and awaiting owner approval. Next: 4
+- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is approved. 4 is built and awaiting owner approval. Next: 5
 
 ---
 
@@ -77,15 +77,13 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 
 | File | Does | Plan |
 |---|---|---|
-| `api.py` | All routes, stdout parsing, ticker list, correlation | **Split** into routers; remove stdout parsing |
+| `api.py` | App setup, login routes, and the old backtester's routes | **Remove** the old routes in phase 5 |
+| `runs_api.py` | `/setup`, `/strategies/parse`, `/runs`, `/runs/{id}`, `/runs/{id}/final-check` | **Keep** |
+| `pipeline/` | Reading a strategy, signal code, sandbox, look-ahead check, results, review, background worker | **Keep** |
 | `auth.py`, `rate_limit.py` | Email login, bcrypt hashing; in-memory limits (single server only) | **Keep**; use the real client IP once behind a proxy |
 | `settings.py`, `db.py` | Settings from `.env`; SQLAlchemy engine | **Keep** |
-| `models.py` | `User`, `Backtest` | **Extend** using Alembic |
-| `classifier.py` | Claude picks timeframe and data source | **Replace** with the strategy parser |
-| `backtest.py` | Claude writes a full vectorbt script; E2B runs it | **Replace**; keep the E2B and retry ideas |
-| `explainer.py` | Results summary and single-trade commentary | **Refocus** on prop rules |
-| `data.py` | yfinance and Alpaca, for the old backtester | **Remove** in phase 4; `market_data/` replaces it |
-| `prompts.py` | All prompts | **Rewrite** |
+| `models.py` | `User`, `Run`, `StrategyDraft`, and the old `Backtest` | **Extend** using Alembic |
+| `classifier.py`, `backtest.py`, `explainer.py`, `data.py`, `prompts.py` | The old backtester. The current app page and the hidden correlation feature still use them | **Remove** in phase 5, when the new workspace replaces that page |
 | `engine/` | Contracts, sessions, bars, `trades.py` (fills and costs), `evaluation.py` (prop rules, pass rate), `profiles.py` | **Keep** |
 | `presets/` | One JSON file per firm account and version | **Verify** before launch |
 | `market_data/` | Databento importer, checks, Parquet storage, synthetic bars, command line | **Keep** |
@@ -104,13 +102,11 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | `CorrelationView.tsx`, `CorrelationHeatmap.tsx` | Removed from navigation; delete only after approval |
 
 ### Known problems to fix
-- `/backtest` and `/correlation` are `async` but make blocking calls, which freezes the server for other users.
 - `/correlation` reuses saved runs by ticker and dates but ignores the strategy.
-- Each run executes `pip install` in a new E2B sandbox, which is slow.
-- The backtest pipeline itself has no tests. Phase 0 covers settings, login, migrations and basic screens only.
+- The old backtester installs packages on every run and has no tests or run limits. It goes away in phase 5.
 
 Fixed in phase 0: missing dependencies, `.env` loading order, `create_all()`, the open `/trade-commentary` route,
-hardcoded URLs and the public session secret. Fixed in phase 1: trade return percentages, drawdown colour, logout, page
+hardcoded URLs and the public session secret. Fixed in phase 4: old routes that froze the server. Fixed in phase 1: trade return percentages, drawdown colour, logout, page
 title and margins.
 
 `brand.inDevelopment` in `frontend/src/config/brand.ts` shows an "in development" notice on the landing page and app. Keep
@@ -422,14 +418,31 @@ most recent part of the data unseen and offer it as a final check.
 outside the request, updating `status` and `stage` in Postgres, and the frontend polls `GET /runs/{id}`. Start with a
 simple background worker. On restart, mark interrupted runs as failed so none stay stuck. Every query filters by owner.
 
+How phase 4 does this (`backend/pipeline/`):
+- **Reading:** one of four statuses: ready, needs_answers, unsupported, not_a_strategy. The spec is checked by our own rules, and a
+  reply that breaks one is sent back once.
+- **What signal code sees:** bars of the chosen size with regular hours and prior-day levels marked. It returns bar numbers, not times.
+  We enforce the entry window and direction ourselves.
+- **Look-ahead check:** a second sandbox gets the bars in pieces, oldest first, so later bars are not there to be used. We compare signals
+  at about 8 to 13 points, chosen near signals, earlier the same day, and across the data. This catches common cheating, but it is not proof.
+- **Unseen days:** the most recent 20% of days are kept back. Each test gets one final check on them, using the same code.
+- **Review:** any number that isn't in the data sent is refused. After two tries the review is left out and the result is kept.
+- **Half size:** when possible, the same trades are rerun at half the size. Mini vs micro is not compared yet.
+- **Not supported yet:** resting entry orders, exits on an indicator or after a time, and partial profits. Claude must say so.
+- **Limits:** 5 runs and 40 readings in 24 hours, and one run at a time. A run that fails before using AI doesn't count.
+- **One server process only:** starting the server marks unfinished runs as failed, so a second process would stop the first one's runs.
+- Synthetic prices are the default (`MARKET_DATA_SOURCE`) and every result says so. Unverified presets are hidden in production.
+
 ### 10.1 Claude API notes
 - Put model names in settings: `MODEL_CODE=claude-opus-5-6` for signal code, `MODEL_TEXT=claude-sonnet-5-6` for parsing and
   review. The current `claude-sonnet-4-6` still works but is older. Check Anthropic's current model docs first.
 - These models always think, and thinking counts towards `max_tokens`. The current limits of 400, 500 and 1000 are too
   low; use about 16000 and control length in the prompt. Do not send `temperature`, prefilled replies or a thinking budget.
 - Set `output_config.effort` explicitly (start at `medium`).
-- Use `client.messages.parse()` with Pydantic for step 1. Check `stop_reason` before using any reply, and handle
+- Use structured output with a Pydantic schema. We validate the reply ourselves instead of using `parse()`, so `stop_reason` and token
+  use are read first. Refused requests are retried by Anthropic on another model (`fallbacks`). Handle
   `max_tokens`, `refusal` and `schema_enforcement_failed` with a useful message.
+- Opus 5.6 needs 30-day data retention on the Anthropic account. If that is switched off, use `MODEL_CODE=claude-opus-5-5`.
 - Find reply text by block `type`, never by position.
 - User strategy text is data, not instructions. Keep it separate from the system prompt.
 - Enforce per-user daily run limits **on the server**, record token use per run, and set a spend limit in the Console.
@@ -539,6 +552,7 @@ pytest
 ruff check .
 python -m backend.market_data --help                    # futures data tools
 python -m backend.engine --help                         # run the example strategy through the engine
+python -m backend.pipeline --help                       # test a strategy written in plain English (uses AI credit)
 
 # From frontend/
 npm run dev          # http://localhost:5173

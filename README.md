@@ -109,6 +109,31 @@ python -m backend.engine ES --preset topstep-50k --commission 2.50
 Synthetic prices are random, so the result says nothing about a real strategy. After importing real prices, add
 `--source databento --trades 20` to list trades you can check against a chart.
 
+## Test a strategy written in plain English
+
+This uses your Anthropic and E2B accounts, so it costs a little each time. Make the synthetic data above first.
+
+Prepare the sandbox once. Generated code runs there, with no internet access and no keys:
+
+```bash
+python -m backend.pipeline build-sandbox
+```
+
+Check that Claude reads 15 example strategies correctly:
+
+```bash
+python -m backend.pipeline examples
+```
+
+Then try your own. It asks about anything unclear and shows the rules it understood before it runs:
+
+```bash
+python -m backend.pipeline try "ES 5 minute opening range breakout, stop at the other side of the range, target 2R" --preset topstep-50k --commission 2.50 --show-code
+```
+
+The website uses this from phase 5. Until then its routes are `/setup`, `/strategies/parse` and `/runs`, and you can see them at
+http://localhost:8000/docs while the backend is running. Run one server process only: tests run inside it.
+
 ## Check your changes
 
 ```bash

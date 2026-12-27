@@ -37,7 +37,7 @@ def read_users():
 
 def test_fresh_database_matches_the_models(alembic_config):
     command.upgrade(alembic_config, "head")
-    assert {"users", "backtests"} <= set(inspect(engine).get_table_names())
+    assert {"users", "backtests", "runs", "strategy_drafts"} <= set(inspect(engine).get_table_names())
     command.check(alembic_config)  # raises if a model change has no migration
 
 
