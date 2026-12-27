@@ -6,7 +6,7 @@ The project is being refocused on futures prop firm evaluations. The plan is in 
 ## What you need
 
 - Python 3.11 or newer
-- Node.js 22.13 or newer
+- Node.js 24.15 or newer (22.22.2+ also works)
 - PostgreSQL, running
 - API keys for [Anthropic](https://platform.claude.com) and [E2B](https://e2b.dev) to run backtests. You can open the
   site without them. Alpaca keys are only needed for intraday stock strategies.

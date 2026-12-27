@@ -18,6 +18,13 @@ def test_production_needs_a_strong_secret(secret):
         Settings(environment="production", session_secret=secret)
 
 
+def test_errors_do_not_reveal_settings():
+    with pytest.raises(ValidationError) as error:
+        Settings(environment="production", session_secret="short", database_url="postgresql://u:hunter2@db/app")
+    assert "hunter2" not in str(error.value)
+    assert "input_value" not in str(error.value)
+
+
 @pytest.mark.parametrize("environment", ["development", "production"])
 def test_published_secret_is_rejected(environment):
     with pytest.raises(ValidationError, match="published example"):
