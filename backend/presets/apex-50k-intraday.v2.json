@@ -1,0 +1,25 @@
+{
+  "id": "apex-50k-intraday",
+  "version": 2,
+  "account_size": 50000,
+  "profit_target": 3000,
+  "max_drawdown": 2000,
+  "firm": "Apex Trader Funding",
+  "label": "Apex 50K evaluation, intraday drawdown",
+  "drawdown_mode": "intraday_trailing",
+  "drawdown_lock_balance": null,
+  "daily_loss_limit": null,
+  "consistency_pct": null,
+  "min_trading_days": 0,
+  "max_calendar_days": 30,
+  "max_minis": 6,
+  "max_micros": null,
+  "flat_by_et": null,
+  "source_url": "https://apextraderfunding.com/help-center/evaluation-accounts-ea/intraday-trailing-drawdown-evaluations/",
+  "notes": [
+    "Profit target, drawdown, contract and 30-day limits come from Apex's evaluation page, as copied by the owner in December 2026.",
+    "The micro contract limit and the time positions must be closed are not on that page.",
+    "That page does not mention a floor lock. None is applied; other platforms may differ."
+  ],
+  "verified_on": null
+}

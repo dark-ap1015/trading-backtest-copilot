@@ -110,7 +110,7 @@ hardcoded URLs and the public session secret. Fixed in phase 4: old routes that 
 title and margins.
 
 `brand.inDevelopment` in `frontend/src/config/brand.ts` shows an "in development" notice on the landing page and app. Keep
-it on until prop rule testing works. The Risk page still needs the official CFTC Rule 4.41 wording (section 13).
+it on until prop rule testing works. The Risk page has the CFTC Rule 4.41 statement, copied from ecfr.gov.
 
 ---
 
@@ -290,7 +290,8 @@ compare the two side by side.
 | CL | 0.01 | $10.00 | $1,000 | | MCL | 0.01 | $1.00 | $100 |
 
 Test that `tick * point_value == tick_value`. **Launch with ES, MES, NQ and MNQ.** Add the rest once those are proven.
-Check against CME's contract specs before release. Commission is a user-editable setting per contract, not a constant.
+These matched search results from cmegroup.com in December 2026; CME's own pages
+would not load, so read them before release. Commission is a user-editable setting per contract, not a constant.
 
 ### 9.2 Time
 - Store UTC. Apply all session logic in `America/New_York`, so daylight saving is handled.
@@ -309,16 +310,18 @@ Fields: `id`, `firm`, `label`, `account_size`, `profit_target`, `max_drawdown`,
 Store presets as versioned files, save the full profile with every run so old results never change, and show
 `verified_on` to users. **A preset cannot be shown publicly until its values are checked on the firm's own site.**
 
-Presets are in `backend/presets/`. Their values came from search summaries of the firms' own help pages in December 2026.
-**Nobody has read those pages in full, so every preset has an empty `verified_on` and `public_presets()` returns none.**
+Presets are in `backend/presets/`. In December 2026 Claude read Topstep's help pages and set
+version 2 from them. Apex's pages refuse automated requests, so the owner pasted the two evaluation pages for version 2.
+**No person has checked any value on a firm's site, so every preset has an empty `verified_on` and `public_presets()` returns none.**
 
 | 50K evaluation | Target | Drawdown | Daily loss | Consistency | Size | Still unknown |
 |---|---|---|---|---|---|---|
-| Topstep | $3,000 | $2,000 end-of-day, locks at $50,000 | Optional $1,000, off in the preset | Best day at most 55% | 5 minis or 50 micros | Whether there is a time limit |
-| Apex, end-of-day | $3,000 | $2,000 end-of-day, locks at $53,000 on some platforms | $1,000, stops the day | None | 6 minis | Micro limit, flat time |
-| Apex, intraday | $3,000 | $2,000 intraday, no lock on Tradovate | None | None | Unknown | Contract limits, time limit, flat time |
+| Topstep | $3,000 | $2,000 end-of-day, locks at $50,000 | Optional $1,000, off in the preset | Best day at most 55% | 5 minis or 50 micros | No time limit; at least 2 trading days |
+| Apex, end-of-day | $3,000 | $2,000 end-of-day, locks at $53,000 on some platforms | $1,000, stops the day | None | 6 minis, 30 days | Micro limit, flat time; lock and daily loss action not on the page |
+| Apex, intraday | $3,000 | $2,000 intraday, no lock on Tradovate | None | None | 6 minis, 30 days | Micro limit, flat time; lock not on the page |
 
-Topstep must be flat by 16:10 ET. Apex's end-of-day evaluation lasts 30 calendar days. To change a preset, add a file with a
+Topstep must be flat by 16:10 ET. It also limits new positions for 5 minutes either side of CPI, FOMC, NFP and PPI releases
+(no minis, at most 3 micros), and can tighten limits in volatile markets. **The engine models neither**; see section 15. Apex's end-of-day evaluation lasts 30 calendar days. To change a preset, add a file with a
 higher version; never edit an old one. An unknown contract limit stops the run instead of being guessed.
 
 `consistency_basis` was dropped. "Best day over 55% of the target raises the target to best day / 0.55" and "best day at most
@@ -487,7 +490,9 @@ How phase 2 does this (`backend/market_data/`):
 - Prior-day levels are empty on a roll day, because we don't have the new contract's previous day. Do not fill them with the
   old contract. "Prior day" means the last day the US stock market was open.
 - Bars outside the calendar's hours are left out and listed by date. The calendar closes every early day at 13:00 ET and
-  shows 2025-01-09 as closed; check both against the first real import and CME's holiday notices.
+  showed 2025-01-09 as closed.
+  `sessions.py` overrides that day: CME equity futures traded until 09:30 ET. Some sources say the day after Thanksgiving
+  and Christmas Eve close at 13:15 ET; check early closes against the first real import and CME's holiday notices.
 - A day is "incomplete" with more than 2 regular-hours minutes missing or any gap over 60 minutes.
 - An import with more than 1% bad bars is refused. `data_version` changes when any stored bar changes; save it with runs.
 
@@ -518,6 +523,11 @@ flat; unfinished evaluation. Compare several real trades against a chart with th
 *Done when:* 15 example strategies (clear, vague, unsupported and nonsensical) behave correctly, and a deliberately
 cheating signal function is rejected.
 
+Seen in a December 2026 route test: a final check's review suggested a change based on the unseen days (skip Fridays).
+Decide in phase 5 whether final checks should suggest changes at all.
+
+A shell's own `ANTHROPIC_API_KEY` or `E2B_API_KEY` overrides `.env`. If a key is rejected, check that first.
+
 **Phase 5: Workspace.** Everything in section 8. Replace the landing page sample with a real run if licensing allows.
 *Done when:* someone new can go from sign up to understanding a result without help.
 
@@ -528,16 +538,14 @@ backups, spend caps, deployment.
 The cloud session that built phases 0 to 4 had no API keys and could not open these websites. Remove an item once it is done.
 
 Claude can do these on the owner's computer:
-- [ ] **CFTC Rule 4.41 wording:** copy it from the official site into the Risk page. Never write it from memory.
-- [ ] **CME contract specs:** check tick sizes and values for ES, MES, NQ and MNQ against CME's site.
-- [ ] **CME holiday hours:** check early closes (we use 13:00 ET for all of them) and 2025-01-09 (we treat it as closed).
-- [ ] **Firm rules:** read the full Topstep and Apex pages and fill the gaps in section 9.3. The owner then checks each value on the
-  firm's site before `verified_on` is set.
+- [ ] **CME early closes:** 13:00 ET or 13:15 ET on some days (section 11). CME's site did not load for automated requests.
+- [ ] **Apex gaps:** micro limit, flat time, floor lock and daily loss action. These are on other Apex help pages.
 - [ ] **Databento quote:** free, but needs `DATABENTO_API_KEY` in `.env`. Show the owner the price and wait for a yes before downloading.
 - [ ] **First real import:** after the owner buys data. Read the coverage report, and check that contracts switch at midnight UTC.
-- [ ] **Tests started from the website's routes with real keys,** including a final check. So far only the command line has been used.
 
 These need the owner:
+- [ ] Check each preset value on the firm's site, so `verified_on` can be set. For Apex, open the pages in a browser.
+- [ ] Open CME's four contract spec pages and holiday calendar.
 - [ ] Compare several real trades with a chart (the last part of phase 3).
 - [ ] Ask Databento about the display licence.
 - [ ] Check the name, domain and trademarks, and have a lawyer review the legal pages.
@@ -597,3 +605,4 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Correlation feature | Hide it; keep the code |
 | Old backtests | Keep, labelled Legacy |
 | Free run limit | 5 per user per day |
+| Topstep's news-release limits: model them, or state them as a limit? | Noted in the preset; not modelled |

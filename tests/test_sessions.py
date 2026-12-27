@@ -71,6 +71,17 @@ def test_a_day_that_shuts_before_the_stock_open_has_no_regular_hours():
     assert good_friday["early_close"]
 
 
+def test_national_day_of_mourning_2025_was_a_short_session():
+    mourning = day("2025-01-09")
+    assert (mourning["open"], mourning["close"]) == (utc("2025-01-08 23:00"), utc("2025-01-09 14:30"))
+    assert mourning["early_close"]
+    assert not mourning["stocks_open"]
+    assert pd.isna(mourning["rth_open"])
+    assert trading_day_of("2025-01-09 09:29", "2025-01-08", "2025-01-10") == "2025-01-09"
+    assert trading_day_of("2025-01-09 09:30", "2025-01-08", "2025-01-10") is None
+    assert trading_day_of("2025-01-09 18:00", "2025-01-08", "2025-01-10") == "2025-01-10"
+
+
 def test_the_old_afternoon_pause():
     assert trading_day_of("2021-06-25 16:20", "2021-06-24", "2021-06-28") is None
     assert trading_day_of("2021-06-25 16:30", "2021-06-24", "2021-06-28") == "2021-06-25"

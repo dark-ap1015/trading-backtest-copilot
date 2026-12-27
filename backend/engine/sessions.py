@@ -14,10 +14,23 @@ _RTH_OPEN = pd.Timedelta(hours=9, minutes=30)
 _RTH_CLOSE = pd.Timedelta(hours=16)
 _FULL_CLOSE = pd.Timedelta(hours=17)
 
+# Sessions the calendar library has wrong: trading day -> (open, close) in Eastern time.
+# 2025-01-09, National Day of Mourning: the library shows it closed, but CME equity futures
+# traded overnight and shut at 08:30 CT.
+_SHORT_SESSIONS = {"2025-01-09": ("2025-01-08 18:00", "2025-01-09 09:30")}
+
 
 @lru_cache(maxsize=32)
 def _schedule(start: str, end: str) -> pd.DataFrame:
     raw = mcal.get_calendar("CME_Equity").schedule(start, end, market_times="all")
+    for day, hours in _SHORT_SESSIONS.items():
+        if start <= day <= end:
+            opens, closes = (pd.Timestamp(t, tz=EASTERN).tz_convert("UTC") for t in hours)
+            # Equal break times mean there was no pause.
+            raw.loc[pd.Timestamp(day), ["market_open", "market_close", "break_start", "break_end"]] = [
+                opens, closes, closes, closes,
+            ]  # fmt: skip
+    raw = raw.sort_index()
     days = raw.index
     midnight = days.tz_localize(EASTERN)
 
