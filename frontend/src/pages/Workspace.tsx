@@ -1,25 +1,21 @@
 import { useEffect, useRef, useState } from "react"
-import { Link, useLocation, useNavigate } from "react-router"
-import HistoryPanel from "../components/HistoryPanel"
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router"
 import { Logo } from "../components/Logo"
-import ResultsView, { type BacktestResults } from "../components/ResultsView"
-import StrategyForm, { type StrategyInput } from "../components/StrategyForm"
-import { apiUrl } from "../config/api"
 import { brand } from "../config/brand"
 import { useDocumentTitle } from "../lib/useDocumentTitle"
 import { useSession } from "../session/context"
+import Builder from "../workspace/Builder"
+import Compare from "../workspace/Compare"
+import History from "../workspace/History"
+import Legacy from "../workspace/Legacy"
+import RunPage from "../workspace/RunPage"
 
-type AppPhase = "form" | "loading" | "results"
-
-/** The signed-in app. Phase 5 rebuilds this around prop firm results. */
+/** The signed-in app. */
 export default function Workspace() {
   useDocumentTitle("App")
   const navigate = useNavigate()
   const session = useSession()
-  const showExample = useLocation().state?.showExample === true
-  const [appPhase, setAppPhase] = useState<AppPhase>("form")
-  const [results, setResults] = useState<BacktestResults | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const location = useLocation()
   const historyRef = useRef<HTMLDialogElement>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
@@ -35,74 +31,17 @@ export default function Workspace() {
     if (!ended) setLogoutFailed(true)
   }
 
-  async function handleSubmit(formData: StrategyInput) {
-    setAppPhase("loading")
-    setError(null)
-
-    try {
-      const res = await fetch(apiUrl("/backtest"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(formData),
-      })
-
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.detail || "Backtest failed")
-      }
-
-      const data = await res.json()
-      setResults({ ...data, formData })
-      setAppPhase("results")
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Backtest failed")
-      setAppPhase("form")
-    }
-  }
-
-  async function handleSelectHistory(id: number) {
-    setHistoryOpen(false)
-    setAppPhase("loading")
-    try {
-      const res = await fetch(apiUrl(`/backtest/${id}`), {
-        credentials: "include",
-      })
-      if (!res.ok) {
-        throw new Error("Failed to load backtest")
-      }
-      const data = await res.json()
-      // Backend now returns ticker/start_date/end_date directly on saved backtests
-      setResults({
-        ...data,
-        formData: {
-          strategy: "(loaded from history)",
-          ticker: data.ticker,
-          start: data.start_date,
-          end: data.end_date,
-        },
-      })
-      setAppPhase("results")
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load backtest")
-      setAppPhase("form")
-    }
-  }
-
-  function handleReset() {
-    setAppPhase("form")
-    setResults(null)
-    setError(null)
-  }
-
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b border-line bg-surface">
         <div className="container-page flex min-h-16 flex-wrap items-center justify-between gap-x-6">
-          <Link to="/app" onClick={handleReset} className="inline-flex min-h-11 items-center text-brand">
+          <Link to="/app" className="inline-flex min-h-11 items-center text-brand">
             <Logo />
           </Link>
           <div className="flex gap-5">
+            <Link to="/app" className="nav-link">
+              New test
+            </Link>
             <button type="button" className="nav-link" onClick={() => setHistoryOpen(true)}>
               History
             </button>
@@ -113,7 +52,7 @@ export default function Workspace() {
         </div>
         {brand.inDevelopment && (
           <p className="bg-brand-tint px-5 py-2 text-center text-sm font-medium text-brand">
-            In development: this still runs the original stock backtester. Prop firm rules come next.
+            In development. Firm rules are not yet checked, so confirm them with your firm.
           </p>
         )}
       </header>
@@ -133,25 +72,24 @@ export default function Workspace() {
         >
           <div className="mb-4 flex items-center justify-between">
             <h2 id="history-title" className="text-[22px]">
-              Backtest history
+              Your tests
             </h2>
             <button type="button" className="nav-link" onClick={() => historyRef.current?.close()}>
               Close
             </button>
           </div>
-          <HistoryPanel onSelect={handleSelectHistory} />
+          <History onOpen={() => historyRef.current?.close()} />
         </dialog>
       )}
 
       <main>
-        {appPhase === "form" && <StrategyForm onSubmit={handleSubmit} error={error} showExample={showExample} />}
-        {appPhase === "loading" && (
-          <div role="status" className="container-page py-24 text-center">
-            <h1 className="text-[28px]">Running your backtest</h1>
-            <p className="mt-2 text-muted">This usually takes 1 to 2 minutes. Keep this page open.</p>
-          </div>
-        )}
-        {appPhase === "results" && results && <ResultsView results={results} onReset={handleReset} />}
+        <Routes>
+          {/* A new key each visit, so "New test" and "retest" start from a fresh form. */}
+          <Route index element={<Builder key={location.key} />} />
+          <Route path="runs/:id" element={<RunPage />} />
+          <Route path="compare" element={<Compare />} />
+          <Route path="legacy/:id" element={<Legacy />} />
+        </Routes>
       </main>
     </div>
   )

@@ -3,6 +3,7 @@ import { Link } from "react-router"
 import { Logo } from "../components/Logo"
 import SiteFooter from "../components/SiteFooter"
 import { brand } from "../config/brand"
+import { HYPOTHETICAL_STATEMENT } from "../config/disclaimer"
 import { useDocumentTitle } from "../lib/useDocumentTitle"
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -113,9 +114,6 @@ export function PrivacyPage() {
         <li>
           <strong>E2B</strong> runs the generated test code in an isolated environment.
         </li>
-        <li>
-          <strong>Market data providers</strong> receive the symbol and dates you ask for, not who you are.
-        </li>
       </ul>
       <p>We do not sell your personal information.</p>
       <h2>Network addresses</h2>
@@ -145,10 +143,7 @@ export function RiskPage() {
         first put in. Only trade with money you can afford to lose.
       </p>
       <h2>Results here are hypothetical</h2>
-      {/* 17 CFR 4.41(b)(1)(i), copied from ecfr.gov (issue of 2026-12-16). Do not reword it. */}
-      <blockquote className="mb-4 border-l-4 border-brand pl-4 font-medium">
-        These results are based on simulated or hypothetical performance results that have certain inherent limitations. Unlike the results shown in an actual performance record, these results do not represent actual trading. Also, because these trades have not actually been executed, these results may have under-or over-compensated for the impact, if any, of certain market factors, such as lack of liquidity. Simulated or hypothetical trading programs in general are also subject to the fact that they are designed with the benefit of hindsight. No representation is being made that any account will or is likely to achieve profits or losses similar to these being shown.
-      </blockquote>
+      <blockquote className="mb-4 border-l-4 border-brand pl-4 font-medium">{HYPOTHETICAL_STATEMENT}</blockquote>
       <p>
         <strong>[A lawyer to confirm this statement, and whether NFA Compliance Rule 2-29 also applies.]</strong>
       </p>

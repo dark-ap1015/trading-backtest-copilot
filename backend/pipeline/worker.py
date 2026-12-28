@@ -39,7 +39,7 @@ def job_for(run: Run) -> Job:
         start=period.get("first_day"),
         end=period.get("last_day"),
         unseen_from=period["unseen_from"] if final else None,
-        code=run.code if final else None,
+        code=run.code,  # set for a final check, and when unchanged rules reuse an earlier test's code
     )
 
 

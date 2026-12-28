@@ -46,7 +46,10 @@ test("the app explains when the server is unreachable", async () => {
 })
 
 test("signing up opens the builder with an example", async () => {
-  const fetchMock = stubServer({ "/auth/signup": () => Response.json({ id: 1, email: "a@example.com" }) })
+  const fetchMock = stubServer({
+    "/auth/signup": () => Response.json({ id: 1, email: "a@example.com" }),
+    "/setup": () => Response.json({ presets: [], markets: [], synthetic_prices: true, runs_left_today: 5 }),
+  })
   await openPage("/signup")
   expect(screen.getByRole("checkbox", { name: /product updates/ })).not.toBeChecked()
 
@@ -54,7 +57,7 @@ test("signing up opens the builder with an example", async () => {
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long-enough-1" } })
   fireEvent.click(screen.getByRole("button", { name: "Create account" }))
 
-  expect(await screen.findByLabelText("Strategy", {}, { timeout: 4000 })).toHaveDisplayValue(/moving average/)
+  expect(await screen.findByLabelText("Strategy", {}, { timeout: 4000 })).toHaveDisplayValue(/opening range/)
   const [, request] = fetchMock.mock.calls.find(([url]) => url.endsWith("/auth/signup")) as unknown as [string, RequestInit]
   expect(JSON.parse(String(request.body))).toEqual({
     email: "a@example.com",

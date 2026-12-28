@@ -123,6 +123,8 @@ def execute(job: Job, progress: Progress, make_box: BoxFactory = E2BBox) -> Outc
     if result["trades"]:
         progress.on_stage("writing_review")
         review = write_review(review_facts(job, result, period), progress.usage)
+    if review and job.unseen_from:
+        review["next_test"] = None  # ideas taken from the unseen days would tune the strategy to them
     return Outcome(made.code, result, review, period, data_version)
 
 

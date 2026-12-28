@@ -12,13 +12,15 @@ interface Props {
   height?: number
   /** Adds hover and arrow-key readout plus a table of the values. */
   explorable?: boolean
+  /** What each point is, for the table of values. */
+  pointName?: string
 }
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`
 const MARGIN = { top: 16, right: 16, bottom: 30, left: 62 }
 
 export default function EvaluationChart(props: Props) {
-  const { points, summary, balanceName, target, breach, height = 300, explorable = false } = props
+  const { points, summary, balanceName, target, breach, height = 300, explorable = false, pointName = "Day" } = props
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(560)
   const [active, setActive] = useState<number | null>(null)
@@ -172,7 +174,7 @@ export default function EvaluationChart(props: Props) {
             <table className="w-full max-w-md text-left tabular-nums">
               <thead>
                 <tr className="border-b border-line">
-                  <th className="py-2 font-semibold">Day</th>
+                  <th className="py-2 font-semibold">{pointName}</th>
                   <th className="py-2 text-right font-semibold">{balanceName}</th>
                   <th className="py-2 text-right font-semibold">Floor</th>
                 </tr>

@@ -1,15 +1,15 @@
 # Trading Backtest Copilot
 
-Describe a trading strategy in plain English and get a backtest with an AI explanation.
-The project is being refocused on futures prop firm evaluations. The plan is in [CLAUDE.md](CLAUDE.md).
+Describe a futures day trading strategy in plain English and see whether it would have passed a prop firm
+evaluation, and if not, which rule ended it. The plan is in [CLAUDE.md](CLAUDE.md).
 
 ## What you need
 
 - Python 3.11 or newer
 - Node.js 24.15 or newer (22.22.2+ also works)
 - PostgreSQL, running
-- API keys for [Anthropic](https://platform.claude.com) and [E2B](https://e2b.dev) to run backtests. You can open the
-  site without them. Alpaca keys are only needed for intraday stock strategies.
+- API keys for [Anthropic](https://platform.claude.com) and [E2B](https://e2b.dev) to run tests. You can open the
+  site without them. Make the synthetic data and prepare the sandbox (both below) before your first test.
 
 ## Set up (first time)
 
@@ -131,8 +131,9 @@ Then try your own. It asks about anything unclear and shows the rules it underst
 python -m backend.pipeline try "ES 5 minute opening range breakout, stop at the other side of the range, target 2R" --preset topstep-50k --commission 2.50 --show-code
 ```
 
-The website uses this from phase 5. Until then its routes are `/setup`, `/strategies/parse` and `/runs`, and you can see them at
-http://localhost:8000/docs while the backend is running. Run one server process only: tests run inside it.
+The website does the same thing. Its routes are listed at http://localhost:8000/docs while the backend is running.
+Run one server process only: tests run inside it. Variables already set in your terminal override `.env`, so if a key
+is rejected, check there first.
 
 ## Check your changes
 

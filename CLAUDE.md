@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 is approved. 1 is approved. 2 is approved. 3 is approved. 4 is approved. Next: 5
+- **Current phase:** 0 to 4 are approved. 5 is built and waiting for approval.
 
 ---
 
@@ -75,39 +75,28 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 
 **Backend** (`backend/`, FastAPI, run from the repo root)
 
-| File | Does | Plan |
-|---|---|---|
-| `api.py` | App setup, login routes, and the old backtester's routes | **Remove** the old routes in phase 5 |
-| `runs_api.py` | `/setup`, `/strategies/parse`, `/runs`, `/runs/{id}`, `/runs/{id}/final-check` | **Keep** |
-| `pipeline/` | Reading a strategy, signal code, sandbox, look-ahead check, results, review, background worker | **Keep** |
-| `auth.py`, `rate_limit.py` | Email login, bcrypt hashing; in-memory limits (single server only) | **Keep**; use the real client IP once behind a proxy |
-| `settings.py`, `db.py` | Settings from `.env`; SQLAlchemy engine | **Keep** |
-| `models.py` | `User`, `Run`, `StrategyDraft`, and the old `Backtest` | **Extend** using Alembic |
-| `classifier.py`, `backtest.py`, `explainer.py`, `data.py`, `prompts.py` | The old backtester. The current app page and the hidden correlation feature still use them | **Remove** in phase 5, when the new workspace replaces that page |
-| `engine/` | Contracts, sessions, bars, `trades.py` (fills and costs), `evaluation.py` (prop rules, pass rate), `profiles.py` | **Keep** |
-| `presets/` | One JSON file per firm account and version | **Verify** before launch |
-| `market_data/` | Databento importer, checks, Parquet storage, synthetic bars, command line | **Keep** |
+| File | Does |
+|---|---|
+| `api.py` | App setup, login routes, and read-only routes for old backtests |
+| `runs_api.py` | `/setup`, `/strategies/parse`, `/runs`, `/runs/{id}`, `/runs/{id}/chart`, `/runs/{id}/final-check` |
+| `pipeline/` | Reading a strategy, signal code, sandbox, look-ahead check, results, review, background worker |
+| `auth.py`, `rate_limit.py` | Email login, bcrypt hashing; in-memory limits (single server only; use the real client IP behind a proxy) |
+| `settings.py`, `db.py` | Settings from `.env`; SQLAlchemy engine |
+| `models.py` | `User`, `Run`, `StrategyDraft`, and the old `Backtest` |
+| `engine/` | Contracts, sessions, bars, `trades.py` (fills and costs), `evaluation.py` (prop rules, pass rate), `profiles.py` |
+| `presets/` | One JSON file per firm account and version. **Verify** before launch |
+| `market_data/` | Databento importer, checks, Parquet storage, synthetic bars, chart window, command line |
 
 **Frontend** (`frontend/`, React 19 + Vite, TypeScript, Tailwind, react-router). Tokens and button styles are in `src/index.css`
 
-| File | Plan |
+| File | Does |
 |---|---|
-| `App.tsx`, `session/` | Routes and login state. **Keep** |
-| `pages/Landing.tsx`, `AuthPage.tsx`, `LegalPage.tsx` | Built in phase 1. **Keep** |
-| `pages/Workspace.tsx` | The signed-in app; still the old flow. **Rebuild** in phase 5 |
-| `charts/` | Balance and floor chart, plus labelled sample numbers. **Keep** |
-| `StrategyForm.tsx` | Becomes the strategy builder |
-| `ResultsView.tsx`, `TradeReplay.tsx` | Rebuild in the new workspace |
-| `HistoryPanel.tsx` | **Keep** |
-| `CorrelationView.tsx`, `CorrelationHeatmap.tsx` | Removed from navigation; delete only after approval |
+| `App.tsx`, `session/` | Routes and login state |
+| `pages/Landing.tsx`, `AuthPage.tsx`, `LegalPage.tsx` | Public pages |
+| `pages/Workspace.tsx`, `workspace/` | The signed-in app: builder, results, price chart, history, compare, legacy |
+| `charts/` | Balance and floor chart, plus labelled sample numbers |
 
-### Known problems to fix
-- `/correlation` reuses saved runs by ticker and dates but ignores the strategy.
-- The old backtester installs packages on every run and has no tests or run limits. It goes away in phase 5.
-
-Fixed in phase 0: missing dependencies, `.env` loading order, `create_all()`, the open `/trade-commentary` route,
-hardcoded URLs and the public session secret. Fixed in phase 4: old routes that froze the server. Fixed in phase 1: trade return percentages, drawdown colour, logout, page
-title and margins.
+The old stock backtester and the correlation feature were removed in phase 5. Its saved backtests stay in the database and show as Legacy.
 
 `brand.inDevelopment` in `frontend/src/config/brand.ts` shows an "in development" notice on the landing page and app. Keep
 it on until prop rule testing works. The Risk page has the CFTC Rule 4.41 statement, copied from ecfr.gov.
@@ -458,8 +447,8 @@ How phase 4 does this (`backend/pipeline/`):
 |---|---|---|
 | **Keep** | FastAPI, Pydantic, SQLAlchemy, Postgres, Anthropic, E2B, React, Vite | Already here and suitable. No need for Next.js or Supabase |
 | **Added** | `databento`, `pyarrow`, `pandas_market_calendars` (futures data, Parquet files, exchange calendar), `react-router`, Tailwind CSS v4, Fontsource, TypeScript (kept below 6.1 until `typescript-eslint` supports newer), Alembic, `pydantic-settings`, `pytest`, Vitest, Ruff | Safe database changes, settings, tests, linting |
-| **Add in phase 5** | `lightweight-charts` | Price and equity charts. Its licence requires TradingView attribution |
-| **Remove when unused** | `vectorbt`, `yfinance`, `alpaca-py`, `recharts` | Replaced by later phases |
+| **Added** | `lightweight-charts` | Price chart. Its licence requires TradingView attribution |
+| **Removed** | `vectorbt`, `yfinance`, `alpaca-py`, `recharts` | Replaced |
 
 Passwords use `bcrypt` directly. Hashes made earlier through Passlib stay valid, and a test covers this.
 
@@ -526,7 +515,14 @@ flat; unfinished evaluation. Compare several real trades against a chart with th
 cheating signal function is rejected.
 
 Seen in a December 2026 route test: a final check's review suggested a change based on the unseen days (skip Fridays).
-Decide in phase 5 whether final checks should suggest changes at all.
+Phase 5 decided that final checks suggest no changes.
+
+How phase 5 does this:
+- A copied test reuses the earlier signal code when the entry rules, market, bars, window, stop and target are unchanged.
+- The equity chart is the SVG chart, showing one typical account after each trade. The price chart is `lightweight-charts`.
+- The price chart is refused in production for Databento prices (licence).
+- Topstep's news-release limits are shown as "Not modelled", not simulated.
+- The landing page keeps its sample data until the licence allows a real run.
 
 A shell's own `ANTHROPIC_API_KEY` or `E2B_API_KEY` overrides `.env`. If a key is rejected, check that first.
 
@@ -602,7 +598,7 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Support email | None yet, so contact links are hidden |
 | Portfolio project or paid product? | Build for real users; no payments yet |
 | Which presets at launch? | Topstep 50K, Apex 50K, Custom. None shown until verified |
-| Correlation feature | Hide it; keep the code |
+| Correlation feature | Removed, as the owner decided |
 | Old backtests | Keep, labelled Legacy |
 | Free run limit | 5 per user per day |
 | Topstep's news-release limits: model them, or state them as a limit? | Noted in the preset; not modelled |

@@ -7,7 +7,7 @@ import { NotFoundPage, PrivacyPage, RiskPage, TermsPage } from "./pages/LegalPag
 import SessionProvider from "./session/SessionProvider"
 import { useSession } from "./session/context"
 
-// The app brings a large chart library, so visitors to the public pages don't download it.
+// Visitors to the public pages don't need to download the app.
 const Workspace = lazy(() => import("./pages/Workspace"))
 
 function Root() {
@@ -53,7 +53,7 @@ const routes: RouteObject[] = [
       { path: "/", element: <Landing /> },
       { path: "/login", element: <LoginPage /> },
       { path: "/signup", element: <SignupPage /> },
-      { path: "/app", element: <RequireSession /> },
+      { path: "/app/*", element: <RequireSession /> },
       { path: "/terms", element: <TermsPage /> },
       { path: "/privacy", element: <PrivacyPage /> },
       { path: "/risk", element: <RiskPage /> },
