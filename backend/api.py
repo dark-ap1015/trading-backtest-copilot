@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -11,9 +11,10 @@ from starlette.middleware.sessions import SessionMiddleware
 from backend.accounts import delete_account, has_running_test
 from backend.auth import NormalizedEmail, authenticate, create_user, get_current_user, get_user_by_email, verify_password
 from backend.db import get_db
+from backend.mail import send_waitlisted
 from backend.models import Backtest, User
 from backend.pipeline import worker
-from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signups_by_ip
+from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signup_emails, signups_by_ip
 from backend.runs_api import router as runs_router
 from backend.settings import settings
 from backend.web import client_ip, security_headers, start_error_alerts
@@ -64,6 +65,11 @@ class UserResponse(BaseModel):
     id: int
     email: str
     approved: bool
+    email_updates: bool  # whether this server sends waitlist emails
+
+
+def _account(user: User) -> UserResponse:
+    return UserResponse(id=user.id, email=user.email, approved=user.approved, email_updates=settings.email_enabled)
 
 
 def _reject_if_limited(retry_after: int) -> None:
@@ -87,7 +93,7 @@ def health(db: Session = Depends(get_db)):
 
 
 @app.post("/auth/signup", response_model=UserResponse)
-def signup(req: SignupRequest, request: Request, db: Session = Depends(get_db)):
+def signup(req: SignupRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
     ip = client_ip(request)
     _reject_if_limited(signups_by_ip.retry_after(ip))
     signups_by_ip.record(ip)
@@ -102,7 +108,10 @@ def signup(req: SignupRequest, request: Request, db: Session = Depends(get_db)):
         raise taken from None
 
     request.session["user_id"] = user.id
-    return UserResponse(id=user.id, email=user.email, approved=user.approved)
+    if not user.approved and settings.email_enabled and not signup_emails.retry_after("all"):
+        signup_emails.record("all")
+        background.add_task(send_waitlisted, user.email)  # sent after the reply, so sign up stays quick
+    return _account(user)
 
 
 @app.post("/auth/login", response_model=UserResponse)
@@ -119,7 +128,7 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
     login_failures_by_account.reset(account)
     request.session["user_id"] = user.id
-    return UserResponse(id=user.id, email=user.email, approved=user.approved)
+    return _account(user)
 
 
 @app.post("/auth/logout")
@@ -130,7 +139,7 @@ def logout(request: Request):
 
 @app.get("/auth/me", response_model=UserResponse)
 def get_me(user: User = Depends(get_current_user)):
-    return UserResponse(id=user.id, email=user.email, approved=user.approved)
+    return _account(user)
 
 
 class DeleteAccountRequest(BaseModel):

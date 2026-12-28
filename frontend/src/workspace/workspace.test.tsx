@@ -170,6 +170,15 @@ test.each(["/app", "/app/runs/7", "/app/compare?a=1&b=2", "/app/legacy/1", "/app
   },
 )
 
+test.each([
+  [true, /We'll email you when your account is approved/],
+  [false, /We won't email you/],
+])("the waitlist only promises an email when the server sends them (%s)", async (email_updates, wording) => {
+  stubServer({ "/auth/me": () => ({ id: 1, email: "a@example.com", approved: false, email_updates }) })
+  await openPage("/app")
+  expect(await screen.findByText(wording, {}, find)).toBeInTheDocument()
+})
+
 test("a waiting account can still open the Account page", async () => {
   stubServer(WAITING)
   await openPage("/app/account")

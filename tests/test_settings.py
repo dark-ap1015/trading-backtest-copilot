@@ -57,6 +57,13 @@ def test_unsafe_production_settings_are_refused(change, problem):
         Settings(**SAFE | change)
 
 
+def test_email_links_must_be_https_in_production():
+    email = {"gmail_address": "a@example.com", "gmail_app_password": "x" * 16}
+    with pytest.raises(ValueError, match="APP_URL"):
+        Settings(**SAFE | email)
+    assert Settings(**SAFE | email | {"app_url": "https://app.example.com"}).email_enabled
+
+
 def test_licensed_data_is_an_explicit_choice():
     assert Settings(**SAFE | {"market_data_source": "databento", "allow_public_market_data": True})
 

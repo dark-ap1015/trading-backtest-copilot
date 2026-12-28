@@ -104,7 +104,8 @@ export function PrivacyPage() {
       </ul>
       <h2>What we use it for</h2>
       <ul>
-        <li>Your email: to decide who gets access from the waitlist, and to sign you in.</li>
+        <li>Your email: to decide who gets access from the waitlist, to tell you about your place on it, and to
+          sign you in.</li>
         <li>Your password: to sign you in.</li>
         <li>Your strategies and settings: to run your tests and show you the results and history.</li>
         <li>Usage counts and network address: to limit cost and abuse.</li>
@@ -122,6 +123,9 @@ export function PrivacyPage() {
         <li>
           <strong>Anthropic</strong> receives your strategy text, your answers and figures from your results, including
           the trade that ended an account, so its AI can write the test and explain it.
+        </li>
+        <li>
+          <strong>Google</strong> (Gmail) delivers our emails about the waitlist, so it receives your email address.
         </li>
         <li>
           <strong>E2B</strong> runs the generated test code in an isolated environment.

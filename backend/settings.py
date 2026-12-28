@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     allow_public_market_data: bool = False  # only with written permission from the data provider
     error_webhook_url: str = ""  # server errors are announced here
 
+    # Waitlist emails, sent through Gmail. Both empty means no email is sent.
+    gmail_address: str = ""
+    gmail_app_password: str = ""
+    app_url: str = "http://localhost:5173"  # where the links in emails point
+    signup_emails_per_day: int = 50  # a sign-up form can be abused to email strangers
+
     @model_validator(mode="after")
     def _check_session_secret(self) -> "Settings":
         if self.session_secret == _PUBLISHED_SECRET:
@@ -67,6 +73,12 @@ class Settings(BaseSettings):
                 "Real market data can't be shown online without the provider's permission. "
                 "Use MARKET_DATA_SOURCE=synthetic, or set ALLOW_PUBLIC_MARKET_DATA=true once you have it in writing."
             )
+        if self.email_enabled and not self.app_url.startswith("https://"):
+            raise ValueError("In production APP_URL must be your https:// website address, for the links in emails")
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.gmail_address and self.gmail_app_password)
 
     @property
     def waitlist(self) -> bool:

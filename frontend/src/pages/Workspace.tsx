@@ -24,7 +24,7 @@ export default function Workspace() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
   // Asked each time the app is opened, so an approval shows on the next visit. The server enforces it too.
-  const { data: me, error: meError } = useLoad<{ approved: boolean }>("/auth/me")
+  const { data: me, error: meError } = useLoad<{ approved: boolean; email_updates: boolean }>("/auth/me")
   const waiting = me?.approved === false
 
   useEffect(() => {
@@ -112,7 +112,7 @@ export default function Workspace() {
               path="*"
               element={
                 waiting ? (
-                  <Waitlisted />
+                  <Waitlisted emailUpdates={me.email_updates} />
                 ) : meError ? (
                   <div className="container-page py-16">
                     <Alert message={meError} />

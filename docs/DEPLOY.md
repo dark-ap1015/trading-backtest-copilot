@@ -27,6 +27,8 @@ Set these in the host's settings screen. Never put them in git.
 | `DATA_DIR` | A folder on the persistent disk |
 | `MARKET_DATA_SOURCE` | `synthetic`. Real prices need the provider's written permission |
 | `ERROR_WEBHOOK_URL` | Optional. A Slack or Discord webhook |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | The sending account and its app password. See "Emails" |
+| `APP_URL` | The website address, starting `https://`. Used in email links |
 
 The server refuses to start if the production settings are unsafe, and says which one.
 
@@ -63,7 +65,7 @@ python -m backend.users waiting
 python -m backend.users approve name@example.com
 ```
 
-`approve` shows the account and asks you to type `y`. No email is sent, so tell people yourself. Email addresses aren't confirmed: approve only addresses you're expecting.
+`approve` shows the account and asks you to type `y`. If email is set up, approving sends them a message. Otherwise tell them yourself. Email addresses aren't confirmed: approve only addresses you're expecting.
 Everyone who had an account before the waitlist is already approved.
 
 If someone emails to ask for their account to be removed, check the message came from the address on the account, then:
@@ -73,6 +75,17 @@ python -m backend.users delete name@example.com
 ```
 
 It shows the account and asks you to type `y`. It can't be undone.
+
+## Emails
+
+People get one email when they join the waitlist and one when you approve them. Deleting an account sends nothing.
+
+1. In the Google account that will send, turn on 2-Step Verification.
+2. Create an app password at https://myaccount.google.com/apppasswords.
+3. Put the address and the password in `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD`. Never put them in git or chat.
+4. Check it works: `python -m backend.users test-email you@example.com`
+
+Some hosts block outgoing mail ports. Run the test on the server too. This uses port 465.
 
 ## Limit what it can cost
 

@@ -3,6 +3,9 @@
     python -m backend.users waiting
     python -m backend.users approve name@example.com
     python -m backend.users delete name@example.com
+    python -m backend.users test-email you@example.com
+
+Approving sends an email when GMAIL_ADDRESS and GMAIL_APP_PASSWORD are set. Deleting sends nothing.
 """
 
 import argparse
@@ -14,7 +17,9 @@ from sqlalchemy.orm import Session
 from backend.accounts import approve, delete_account, has_running_test, waiting
 from backend.auth import get_user_by_email
 from backend.db import SessionLocal
+from backend.mail import send, send_approved
 from backend.models import Backtest, Run
+from backend.settings import settings
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,7 +28,11 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("waiting", help="list the accounts waiting for approval")
     commands.add_parser("approve", help="let an account run tests").add_argument("email", nargs="+")
     commands.add_parser("delete", help="permanently delete one account and its data").add_argument("email")
+    commands.add_parser("test-email", help="check that email sending works").add_argument("email")
     args = parser.parse_args(argv)
+
+    if args.command == "test-email":
+        return _test_email(args.email)
 
     with SessionLocal() as db:
         if args.command == "waiting":
@@ -47,9 +56,30 @@ def main(argv: list[str] | None = None) -> int:
                 if _confirmed("Approve this account?"):
                     approve(db, user.email)
                     print(f"Approved {user.email}")
+                    _tell(user.email)
                 else:
                     print(f"Not approved: {user.email}")
         return 1 if missing else 0
+
+
+def _tell(email: str) -> None:
+    if not settings.email_enabled:
+        print("Email isn't set up here, so tell them yourself.")
+    elif send_approved(email):
+        print("Email sent.")
+    else:
+        print("The email could not be sent, so tell them yourself. The account is still approved.")
+
+
+def _test_email(email: str) -> int:
+    if not settings.email_enabled:
+        print("Set GMAIL_ADDRESS and GMAIL_APP_PASSWORD in .env first.")
+        return 1
+    if send(email, "Test email", "If you can read this, email sending works."):
+        print(f"Sent to {email}. Check the inbox and the spam folder.")
+        return 0
+    print("Not sent. Check the address and the app password, and that 2-Step Verification is on.")
+    return 1
 
 
 def _delete(db: Session, email: str) -> int:

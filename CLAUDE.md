@@ -457,7 +457,7 @@ Passwords use `bcrypt` directly. Hashes made earlier through Passlib stay valid,
 - **Databento:** needed for phase 2. Alpaca does not appear to offer CME futures data. Pay-as-you-go 1-minute history
   was reported at about $70/GB, which suggests a small one-time cost for four symbols. Get an exact quote with the
   API's cost lookup and **show it to the owner before downloading.** Never download inside a user request.
-- **Email provider:** only when password reset is built.
+- **Email:** Gmail with an app password, for waitlist emails (`backend/mail.py`). Password reset will need it too.
 - **Hosting and managed Postgres:** phase 6.
 
 ### Market data licence: resolve before public launch
@@ -540,7 +540,8 @@ finish a test, spending is capped, errors reach the owner, and a backup has been
   production setting checks, safety headers, no public API docs, `/health`, error webhook, 14-day login, `docs/DEPLOY.md`.
 - **Part B, deployment (needs the owner):** choose hosting (costs money) and a domain, deploy, test, restore a backup.
 - **Part C, before public launch:** data licence, verified rules, legal review, name check, password reset.
-- Not built: emailing people when they are approved, or confirming email addresses. Logging out clears the cookie, but a copied cookie works until it expires.
+- Waitlist emails (the owner chose Gmail): one on joining, one on approval, none on rejection.
+- Not built: confirming email addresses. Logging out clears the cookie, but a copied cookie works until it expires.
 
 ### Still to check from earlier phases
 The cloud session that built phases 0 to 4 had no API keys and could not open these websites. Remove an item once it is done.
