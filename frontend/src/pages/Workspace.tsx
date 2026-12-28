@@ -4,11 +4,15 @@ import { Logo } from "../components/Logo"
 import { brand } from "../config/brand"
 import { useDocumentTitle } from "../lib/useDocumentTitle"
 import { useSession } from "../session/context"
+import Account from "../workspace/Account"
+import { useLoad } from "../workspace/api"
 import Builder from "../workspace/Builder"
 import Compare from "../workspace/Compare"
+import { Alert } from "../workspace/fields"
 import History from "../workspace/History"
 import Legacy from "../workspace/Legacy"
 import RunPage from "../workspace/RunPage"
+import Waitlisted from "../workspace/Waitlisted"
 
 /** The signed-in app. */
 export default function Workspace() {
@@ -19,6 +23,9 @@ export default function Workspace() {
   const historyRef = useRef<HTMLDialogElement>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
+  // Asked each time the app is opened, so an approval shows on the next visit. The server enforces it too.
+  const { data: me, error: meError } = useLoad<{ approved: boolean; email_updates: boolean }>("/auth/me")
+  const waiting = me?.approved === false
 
   useEffect(() => {
     if (historyOpen) historyRef.current?.showModal()
@@ -39,12 +46,19 @@ export default function Workspace() {
             <Logo />
           </Link>
           <div className="flex gap-5">
-            <Link to="/app" className="nav-link">
-              New test
+            {!waiting && (
+              <>
+                <Link to="/app" className="nav-link">
+                  New test
+                </Link>
+                <button type="button" className="nav-link" onClick={() => setHistoryOpen(true)}>
+                  History
+                </button>
+              </>
+            )}
+            <Link to="/app/account" className="nav-link">
+              Account
             </Link>
-            <button type="button" className="nav-link" onClick={() => setHistoryOpen(true)}>
-              History
-            </button>
             <button type="button" className="nav-link" onClick={handleLogout}>
               Log out
             </button>
@@ -52,7 +66,7 @@ export default function Workspace() {
         </div>
         {brand.inDevelopment && (
           <p className="bg-brand-tint px-5 py-2 text-center text-sm font-medium text-brand">
-            In development. Firm rules are not yet checked, so confirm them with your firm.
+            In development. Firm rules change, so confirm them with your firm.
           </p>
         )}
       </header>
@@ -84,11 +98,33 @@ export default function Workspace() {
 
       <main>
         <Routes>
-          {/* A new key each visit, so "New test" and "retest" start from a fresh form. */}
-          <Route index element={<Builder key={location.key} />} />
-          <Route path="runs/:id" element={<RunPage />} />
-          <Route path="compare" element={<Compare />} />
-          <Route path="legacy/:id" element={<Legacy />} />
+          <Route path="account" element={<Account />} />
+          {me && !waiting ? (
+            <>
+              {/* A new key each visit, so "New test" and "retest" start from a fresh form. */}
+              <Route index element={<Builder key={location.key} />} />
+              <Route path="runs/:id" element={<RunPage />} />
+              <Route path="compare" element={<Compare />} />
+              <Route path="legacy/:id" element={<Legacy />} />
+            </>
+          ) : (
+            <Route
+              path="*"
+              element={
+                waiting ? (
+                  <Waitlisted emailUpdates={me.email_updates} />
+                ) : meError ? (
+                  <div className="container-page py-16">
+                    <Alert message={meError} />
+                  </div>
+                ) : (
+                  <p role="status" className="container-page py-16 text-muted">
+                    Loading...
+                  </p>
+                )
+              }
+            />
+          )}
         </Routes>
       </main>
     </div>

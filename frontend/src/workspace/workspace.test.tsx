@@ -154,3 +154,42 @@ test("a strategy with no trades says so", async () => {
   await screen.findByRole("heading", { level: 1, name: "This strategy made no trades" }, find)
   expect(screen.queryByRole("heading", { name: "Price chart" })).not.toBeInTheDocument()
 })
+
+const WAITING = { "/auth/me": () => ({ id: 1, email: "a@example.com", approved: false }) }
+
+test.each(["/app", "/app/runs/7", "/app/compare?a=1&b=2", "/app/legacy/1", "/app/anything"])(
+  "a waiting account sees the waitlist at %s and nothing is loaded",
+  async (path) => {
+    const calls = stubServer(WAITING)
+    await openPage(path)
+    await screen.findByRole("heading", { name: "You're on the waitlist" }, find)
+    expect(screen.queryByLabelText("Strategy")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "New test" })).not.toBeInTheDocument()
+    expect(calls.map((c) => c.path).filter((p) => p !== "/auth/me")).toEqual([])
+  },
+)
+
+test.each([
+  [true, /We'll email you when your account is approved/],
+  [false, /We won't email you/],
+])("the waitlist only promises an email when the server sends them (%s)", async (email_updates, wording) => {
+  stubServer({ "/auth/me": () => ({ id: 1, email: "a@example.com", approved: false, email_updates }) })
+  await openPage("/app")
+  expect(await screen.findByText(wording, {}, find)).toBeInTheDocument()
+})
+
+test("a waiting account can still open the Account page", async () => {
+  stubServer(WAITING)
+  await openPage("/app/account")
+  expect(await screen.findByRole("button", { name: "Delete my account permanently" }, find)).toBeInTheDocument()
+})
+
+test("deleting the account sends the password and returns to the landing page", async () => {
+  const calls = stubServer({ "/auth/account": () => ({}), "/auth/logout": () => ({}) })
+  await openPage("/app/account")
+  fireEvent.change(await screen.findByLabelText("Your password", {}, find), { target: { value: "my-password-1" } })
+  fireEvent.click(screen.getByRole("button", { name: "Delete my account permanently" }))
+  await screen.findByRole("heading", { level: 1, name: /survives/ }, find)
+  expect(calls.find((c) => c.path === "/auth/account")!.body).toEqual({ password: "my-password-1" })
+})

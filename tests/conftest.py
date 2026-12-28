@@ -15,6 +15,10 @@ os.environ.update(
     CORS_ORIGINS="http://localhost:5173",
     ANTHROPIC_API_KEY="not-a-real-key",
     E2B_API_KEY="not-a-real-key",
+    # Empty, so a developer's .env can't switch on email or the waitlist.
+    GMAIL_ADDRESS="",
+    GMAIL_APP_PASSWORD="",
+    OPEN_SIGNUP="",
 )
 
 import pytest  # noqa: E402
@@ -22,7 +26,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.api import app  # noqa: E402
 from backend.db import Base, SessionLocal, engine  # noqa: E402
-from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signups_by_ip  # noqa: E402
+from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signup_emails, signups_by_ip  # noqa: E402
 
 
 @pytest.fixture
@@ -36,7 +40,7 @@ def db():
 
 @pytest.fixture
 def client(db):
-    for limiter in (login_failures_by_account, login_failures_by_ip, signups_by_ip):
+    for limiter in (login_failures_by_account, login_failures_by_ip, signups_by_ip, signup_emails):
         limiter.reset()
     with TestClient(app) as test_client:
         yield test_client

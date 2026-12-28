@@ -12,9 +12,9 @@ export function LogoMark({ size = 32 }: { size?: number }) {
 
 export function Logo() {
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span className="inline-flex items-center gap-2 sm:gap-2.5">
       <LogoMark size={28} />
-      <span className="font-display text-xl font-bold tracking-tight whitespace-nowrap">{brand.name}</span>
+      <span className="font-display text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap">{brand.name}</span>
     </span>
   )
 }

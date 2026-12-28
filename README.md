@@ -151,6 +151,10 @@ npm run lint
 
 Tests use a temporary database and fake keys. They never touch your real data or call paid services.
 
+## Put it online
+
+See [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Change the database
 
 1. Edit `backend/models.py`.

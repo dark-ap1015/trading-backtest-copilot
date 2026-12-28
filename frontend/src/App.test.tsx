@@ -30,7 +30,7 @@ test("the landing page labels made-up data and offers sign up", async () => {
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/survives the prop firm rules/)
   expect(screen.getAllByText("Sample data")).toHaveLength(2)
   expect(screen.getByText("Illustration")).toBeInTheDocument()
-  expect(screen.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/signup")
+  expect(screen.getByRole("link", { name: "Join the waitlist" })).toHaveAttribute("href", "/signup")
 })
 
 test("the app sends signed-out visitors to log in", async () => {
@@ -46,8 +46,10 @@ test("the app explains when the server is unreachable", async () => {
 })
 
 test("signing up opens the builder with an example", async () => {
+  let loggedIn = false
   const fetchMock = stubServer({
-    "/auth/signup": () => Response.json({ id: 1, email: "a@example.com" }),
+    "/auth/me": () => (loggedIn ? signedIn["/auth/me"]() : Response.json({ detail: "Not authenticated" }, { status: 401 })),
+    "/auth/signup": () => ((loggedIn = true), signedIn["/auth/me"]()),
     "/setup": () => Response.json({ presets: [], markets: [], synthetic_prices: true, runs_left_today: 5 }),
   })
   await openPage("/signup")
@@ -75,7 +77,7 @@ test("a short password is explained without calling the server", async () => {
 
   expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(/at least 10 characters/)
   expect(screen.getByLabelText("Password")).toHaveFocus()
-  expect(fetchMock.mock.calls.every(([url]) => url.endsWith("/auth/me"))).toBe(true)
+  expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/auth/signup"))).toBe(false)
 })
 
 test("a failed login shows the server's message", async () => {
@@ -109,4 +111,13 @@ test("legal pages are marked as drafts", async () => {
     expect(document.title).toContain(brand.name)
     cleanup()
   }
+})
+
+test("the privacy page explains the waitlist email use and how to ask for removal", async () => {
+  stubServer({})
+  await openPage("/privacy")
+  expect(await screen.findByText(/to decide who gets access from the waitlist/)).toBeInTheDocument()
+  const links = screen.getAllByRole("link", { name: brand.supportEmail! })
+  expect(links[0]).toHaveAttribute("href", "mailto:aarenpanbusiness@gmail.com")
+  expect(screen.getByText(/ask us to remove it/)).toBeInTheDocument()
 })

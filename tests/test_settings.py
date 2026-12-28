@@ -38,8 +38,44 @@ def test_development_without_a_secret_gets_a_random_one():
     assert first != second
 
 
+SAFE = {"environment": "production", "session_secret": "x" * 32, "cors_origins": "https://app.test"}
+
+
+def test_safe_production_settings_start():
+    assert Settings(**SAFE).secure_cookies
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"cors_origins": "http://localhost:5173"}, "CORS_ORIGINS"),
+        ({"market_data_source": "databento"}, "permission"),
+    ],
+)
+def test_unsafe_production_settings_are_refused(change, problem):
+    with pytest.raises(ValidationError, match=problem):
+        Settings(**SAFE | change)
+
+
+def test_email_links_must_be_https_in_production():
+    email = {"gmail_address": "a@example.com", "gmail_app_password": "x" * 16}
+    with pytest.raises(ValueError, match="APP_URL"):
+        Settings(**SAFE | email)
+    assert Settings(**SAFE | email | {"app_url": "https://app.example.com"}).email_enabled
+
+
+def test_licensed_data_is_an_explicit_choice():
+    assert Settings(**SAFE | {"market_data_source": "databento", "allow_public_market_data": True})
+
+
+def test_the_waitlist_is_on_online_and_off_in_development():
+    assert Settings(**SAFE).waitlist
+    assert not Settings(**SAFE | {"open_signup": True}).waitlist
+    assert not Settings(environment="development", session_secret="x" * 32).waitlist
+    assert Settings(environment="development", session_secret="x" * 32, open_signup=False).waitlist
+
+
 def test_secure_cookies_only_in_production():
-    assert Settings(environment="production", session_secret="x" * 32).secure_cookies
     assert not Settings(environment="development", session_secret="x" * 32).secure_cookies
 
 

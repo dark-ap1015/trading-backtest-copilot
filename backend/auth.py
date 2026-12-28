@@ -47,11 +47,14 @@ def authenticate(db: Session, email: str, password: str) -> User | None:
     return user if user and matches else None
 
 
-def create_user(db: Session, email: str, password: str, marketing_opt_in: bool = False) -> User:
+def create_user(
+    db: Session, email: str, password: str, marketing_opt_in: bool = False, approved: bool = True
+) -> User:
     user = User(
         email=normalize_email(email),
         hashed_password=hash_password(password),
         marketing_opt_in=marketing_opt_in,
+        approved=approved,
     )
     db.add(user)
     db.commit()

@@ -201,7 +201,7 @@ def test_presets_load_and_stay_hidden_until_verified():
 
 def test_an_unknown_contract_limit_stops_the_run():
     with pytest.raises(ValueError, match="no micro contract limit yet"):
-        all_presets()["apex-50k-intraday"].contract_limit(get_contract("MES"))
+        all_presets()["apex-50k-intraday"].model_copy(update={"max_micros": None}).contract_limit(get_contract("MES"))
 
 
 @pytest.mark.parametrize("bad", [{"max_drawdown": 50_000}, {"drawdown_lock_balance": 47_000}, {"typo": 1}])

@@ -98,18 +98,34 @@ export function PrivacyPage() {
       <ul>
         <li>Your email address. Older accounts also have a username.</li>
         <li>A scrambled (hashed) version of your password. We cannot read the original.</li>
-        <li>Whether you chose to receive product updates.</li>
-        <li>The strategies you test, the settings you choose, and the results.</li>
+        <li>Whether you chose to receive product updates, and whether your account is still on the waitlist.</li>
+        <li>The strategies you write, your answers to our questions, the settings you choose, and the results.</li>
+        <li>How much AI processing each request used, so we can limit costs.</li>
       </ul>
+      <h2>What we use it for</h2>
+      <ul>
+        <li>Your email: to decide who gets access from the waitlist, to tell you about your place on it, and to
+          sign you in.</li>
+        <li>Your password: to sign you in.</li>
+        <li>Your strategies and settings: to run your tests and show you the results and history.</li>
+        <li>Usage counts and network address: to limit cost and abuse.</li>
+        <li>Your choice about product updates: we only send them if you ticked the box.</li>
+      </ul>
+      <p>We do not use your data for advertising.</p>
       <h2>Cookies</h2>
       <p>
-        We use one cookie, which keeps you logged in. We do not use advertising or analytics cookies.
+        We use one cookie, named "session", which keeps you logged in. It holds your account number, can't be read by
+        scripts on the page, and expires 14 days after you log in. Logging out removes it from your browser. We do not use
+        advertising or analytics cookies.
       </p>
       <h2>Who else handles your data</h2>
       <ul>
         <li>
-          <strong>Anthropic</strong> receives your strategy text and results, so its AI can write the test and explain
-          it.
+          <strong>Anthropic</strong> receives your strategy text, your answers and figures from your results, including
+          the trade that ended an account, so its AI can write the test and explain it.
+        </li>
+        <li>
+          <strong>Google</strong> (Gmail) delivers our emails about the waitlist, so it receives your email address.
         </li>
         <li>
           <strong>E2B</strong> runs the generated test code in an isolated environment.
@@ -120,11 +136,24 @@ export function PrivacyPage() {
       <p>
         We briefly keep your IP address in memory to limit repeated sign-in attempts. It may also appear in server logs.
       </p>
+      <h2>How long we keep it</h2>
+      <p>
+        We keep your account and saved tests until you delete your account. Nothing is deleted automatically.
+      </p>
+      <p>
+        You can delete your account yourself on the Account page. That removes your account, strategies and results from
+        our database. Copies remain in database backups until those are deleted. We keep the time of your last day's tests,
+        with nothing that identifies you, to enforce daily limits. Companies that processed your data for us, listed
+        above, may keep it under their own terms.
+      </p>
+      <p>
+        If you can't log in, email <Contact /> from the address on your account and ask us to remove it.
+      </p>
       <h2>To be completed with a lawyer</h2>
       <p>
         <strong>
-          [Legal entity, how long data is kept, where it is stored, your rights by region, and how to request a copy or
-          deletion]
+          [Legal entity, how long data is kept, where it is stored, your rights by region, and how to request a copy of
+          your data]
         </strong>
       </p>
       <h2>Contact</h2>

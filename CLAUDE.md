@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 to 4 are approved. 5 is built and waiting for approval.
+- **Current phase:** 0 to 5 are approved. Next: 6
 
 ---
 
@@ -175,8 +175,8 @@ Never skip heading levels to get a size.
 A visitor must know **what it is**, **that it is for them**, and **what to click**.
 
 ### Header
-Sticky, on a solid background. Logo at the far left. On the right: **Log in** (text link), then **Get started** (amber).
-On desktop, small anchor links in the middle: How it works, Pass rate, FAQ. On mobile, keep the logo and Get started
+Sticky, on a solid background. Logo at the far left. On the right: **Log in** (text link), then **Join the waitlist** (amber).
+On desktop, small anchor links in the middle: How it works, Pass rate, FAQ. On mobile, keep the logo and that button
 visible and put the rest in a menu. Signed-in users see **Open app** instead.
 
 ### Sections, in order
@@ -301,13 +301,14 @@ Store presets as versioned files, save the full profile with every run so old re
 
 Presets are in `backend/presets/`. In December 2026 Claude read Topstep's help pages and set
 version 2 from them. Apex's pages refuse automated requests, so the owner pasted the two evaluation pages for version 2.
-**No person has checked any value on a firm's site, so every preset has an empty `verified_on` and `public_presets()` returns none.**
+In December 2026 the owner checked every value on the firms' pages. Version 3 of all three presets has a `verified_on`
+date and is shown publicly. The Apex presets follow Tradovate; on Rithmic and WealthCharts the floor stops at $53,000.
 
-| 50K evaluation | Target | Drawdown | Daily loss | Consistency | Size | Still unknown |
+| 50K evaluation | Target | Drawdown | Daily loss | Consistency | Size | Notes |
 |---|---|---|---|---|---|---|
 | Topstep | $3,000 | $2,000 end-of-day, locks at $50,000 | Optional $1,000, off in the preset | Best day at most 55% | 5 minis or 50 micros | No time limit; at least 2 trading days |
-| Apex, end-of-day | $3,000 | $2,000 end-of-day, locks at $53,000 on some platforms | $1,000, stops the day | None | 6 minis, 30 days | Micro limit, flat time; lock and daily loss action not on the page |
-| Apex, intraday | $3,000 | $2,000 intraday, no lock on Tradovate | None | None | 6 minis, 30 days | Micro limit, flat time; lock not on the page |
+| Apex, end-of-day | $3,000 | $2,000 end-of-day, no lock on Tradovate | $1,000, stops the day | None | 6 minis or 60 micros, 30 days | Flat before 16:59 ET; 30 days |
+| Apex, intraday | $3,000 | $2,000 intraday, no lock on Tradovate | None | None | 6 minis or 60 micros, 30 days | Flat before 16:59 ET; 30 days |
 
 Topstep must be flat by 16:10 ET. It also limits new positions for 5 minutes either side of CPI, FOMC, NFP and PPI releases
 (no minis, at most 3 micros), and can tighten limits in volatile markets. **The engine models neither**; see section 15. Apex's end-of-day evaluation lasts 30 calendar days. To change a preset, add a file with a
@@ -457,7 +458,7 @@ Passwords use `bcrypt` directly. Hashes made earlier through Passlib stay valid,
 - **Databento:** needed for phase 2. Alpaca does not appear to offer CME futures data. Pay-as-you-go 1-minute history
   was reported at about $70/GB, which suggests a small one-time cost for four symbols. Get an exact quote with the
   API's cost lookup and **show it to the owner before downloading.** Never download inside a user request.
-- **Email provider:** only when password reset is built.
+- **Email:** Gmail with an app password, for waitlist emails (`backend/mail.py`). Password reset will need it too.
 - **Hosting and managed Postgres:** phase 6.
 
 ### Market data licence: resolve before public launch
@@ -528,18 +529,25 @@ A shell's own `ANTHROPIC_API_KEY` or `E2B_API_KEY` overrides `.env`. If a key is
 
 **Phase 5: Workspace.** Everything in section 8. Replace the landing page sample with a real run if licensing allows.
 *Done when:* someone new can go from sign up to understanding a result without help.
+Approved by the owner before this was tried with a new user; still to do.
 
 **Phase 6: Launch readiness.** Verified presets, data licence, legal review, rate limits, secure cookies, error monitoring,
 backups, spend caps, deployment.
 
+The first goal is a **private test** for invited traders. *Done when:* an invited trader can sign up at a real address and
+finish a test, spending is capped, errors reach the owner, and a backup has been restored.
+
+- **Part A, hardening (built):** waitlist (the owner chose it over an invite code), account deletion, limits across all users and an off switch, visitor address behind a proxy,
+  production setting checks, safety headers, no public API docs, `/health`, error webhook, 14-day login, `docs/DEPLOY.md`.
+- **Part B, deployment (needs the owner):** choose hosting (costs money) and a domain, deploy, test, restore a backup.
+- **Part C, before public launch:** data licence, verified rules, legal review, name check, password reset.
+- Waitlist emails (the owner chose Gmail): one on joining, one on approval, none on rejection.
+- Not built: confirming email addresses. Logging out clears the cookie, but a copied cookie works until it expires.
+
 ### Still to check from earlier phases
 The cloud session that built phases 0 to 4 had no API keys and could not open these websites. Remove an item once it is done.
 
-Claude can do these on the owner's computer:
-- [ ] **Apex gaps:** micro limit, flat time, floor lock and daily loss action. These are on other Apex help pages.
-
 These need the owner:
-- [ ] Check each preset value on the firm's site, so `verified_on` can be set. For Apex, open the pages in a browser.
 - [ ] Open CME's four contract spec pages.
 - [ ] Compare several real trades with a chart (the last part of phase 3).
 - [ ] Databento display licence: the owner emailed them in December 2026. Waiting for a reply. Until then, real data
@@ -595,7 +603,7 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Decision | Default until decided |
 |---|---|
 | Final name | Floorline AI |
-| Support email | None yet, so contact links are hidden |
+| Support email | aarenpanbusiness@gmail.com, set in `brand.ts` |
 | Portfolio project or paid product? | Build for real users; no payments yet |
 | Which presets at launch? | Topstep 50K, Apex 50K, Custom. None shown until verified |
 | Correlation feature | Removed, as the owner decided |

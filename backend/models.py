@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, DateTime, ForeignKey, Text, false
+from sqlalchemy import JSON, DateTime, ForeignKey, Text, false, true
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from datetime import datetime, timezone
 from backend.db import Base
@@ -13,6 +13,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column()
     marketing_opt_in: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # False while waiting on the waitlist. Accounts made before the waitlist stay approved.
+    approved: Mapped[bool] = mapped_column(default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc))
 
     backtests: Mapped[list["Backtest"]] = relationship(
@@ -90,3 +92,16 @@ class Run(Base):
     output_tokens: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeletedUsage(Base):
+    """A test or reading by an account that was since deleted. It has no link to the person.
+
+    It only stops deleting an account from resetting the daily limit across all users.
+    """
+
+    __tablename__ = "deleted_usage"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column()  # run or draft
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

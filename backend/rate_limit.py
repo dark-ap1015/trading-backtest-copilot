@@ -9,6 +9,8 @@ import threading
 import time
 from collections import deque
 
+from backend.settings import settings
+
 
 class RateLimiter:
     def __init__(self, limit: int, window_seconds: int):
@@ -50,3 +52,4 @@ FIFTEEN_MINUTES = 15 * 60
 login_failures_by_account = RateLimiter(limit=8, window_seconds=FIFTEEN_MINUTES)
 login_failures_by_ip = RateLimiter(limit=40, window_seconds=FIFTEEN_MINUTES)
 signups_by_ip = RateLimiter(limit=10, window_seconds=60 * 60)
+signup_emails = RateLimiter(limit=settings.signup_emails_per_day, window_seconds=24 * 60 * 60)  # everyone together
