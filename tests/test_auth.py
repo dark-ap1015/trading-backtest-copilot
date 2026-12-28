@@ -1,6 +1,5 @@
 import pytest
 
-from backend import api
 from backend.auth import hash_password, verify_password
 from backend.models import User
 from backend.rate_limit import RateLimiter
@@ -9,9 +8,6 @@ from backend.rate_limit import RateLimiter
 PASSLIB_HASH = "$2b$12$gN37YOk/LzSo5ESIfbUxJ.qnFyp7cQR0QQygyxKIxRBAeml0H/HL6"
 
 SIGNUP = {"email": "trader@example.com", "password": "correct-horse"}
-TRADE_REQUEST = {"strategy": "ORB", "ticker": "ES", "trade": {}}
-
-
 def test_signup_login_and_logout(client):
     assert client.post("/auth/signup", json=SIGNUP).status_code == 200
     assert client.get("/auth/me").json()["email"] == "trader@example.com"
@@ -87,30 +83,9 @@ def test_passwords_over_the_bcrypt_limit(password):
     assert verify_password(password, hash_password(password))
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "body"),
-    [
-        ("POST", "/trade-commentary", TRADE_REQUEST),
-        ("POST", "/backtest", {"strategy": "x", "ticker": "ES", "start": "a", "end": "b"}),
-        ("POST", "/correlation", {"strategy": "x", "tickers": ["ES", "NQ"], "start": "a", "end": "b"}),
-        ("GET", "/backtest/history", None),
-        ("GET", "/backtest/1", None),
-    ],
-)
-def test_requires_login(client, monkeypatch, method, path, body):
-    def fail(*args, **kwargs):
-        raise AssertionError("called Claude without a logged-in user")
-
-    monkeypatch.setattr(api, "explain_trade", fail)
-    monkeypatch.setattr(api, "classify_strategy", fail)
-    assert client.request(method, path, json=body).status_code == 401
-
-
-def test_trade_commentary_works_when_logged_in(client, monkeypatch):
-    monkeypatch.setattr(api, "explain_trade", lambda *args: "Good entry.")
-    client.post("/auth/signup", json=SIGNUP)
-    response = client.post("/trade-commentary", json=TRADE_REQUEST)
-    assert response.json() == {"commentary": "Good entry."}
+@pytest.mark.parametrize("path", ["/backtest/history", "/backtest/1"])
+def test_old_backtests_require_login(client, path):
+    assert client.get(path).status_code == 401
 
 
 @pytest.mark.parametrize(("origin", "allowed"), [("http://localhost:5173", True), ("https://evil.example", False)])

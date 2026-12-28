@@ -140,3 +140,52 @@ def test_a_restart_fails_interrupted_runs(client, waiting):
     run = client.get(f"/runs/{run_id}").json()
     assert run["status"] == "failed"
     assert "restarted" in run["error"]
+
+
+def _finished(client, monkeypatch, *replies):
+    FakeClaude(*(replies or (fenced(GOOD_CODE), REVIEW))).install(monkeypatch)
+    run_id = client.post("/runs", json=REQUEST).json()["id"]
+    worker.do_run(run_id)
+    return client.get(f"/runs/{run_id}").json()
+
+
+def test_a_copied_test_reuses_the_code_only_when_entry_rules_are_unchanged(client, waiting, monkeypatch):
+    first = _finished(client, monkeypatch)
+    # Only a review is scripted, so asking for new signal code would fail the run.
+    FakeClaude(REVIEW).install(monkeypatch)
+    smaller = REQUEST | {"spec": SPEC | {"contracts": 1}, "based_on": first["id"]}
+    second_id = client.post("/runs", json=smaller).json()["id"]
+    worker.do_run(second_id)
+    second = client.get(f"/runs/{second_id}").json()
+    assert (second["status"], second["code"]) == ("done", first["code"])
+
+    changed = REQUEST | {"spec": SPEC | {"stop": "10 points"}, "based_on": first["id"]}
+    third_id = client.post("/runs", json=changed).json()["id"]
+    assert client.get(f"/runs/{third_id}").json()["code"] is None
+
+
+def test_a_final_check_suggests_no_changes(client, waiting, monkeypatch):
+    first = _finished(client, monkeypatch)
+    FakeClaude(REVIEW).install(monkeypatch)
+    final_id = client.post(f"/runs/{first['id']}/final-check").json()["id"]
+    worker.do_run(final_id)
+    assert first["review"]["next_test"]
+    assert client.get(f"/runs/{final_id}").json()["review"]["next_test"] is None
+
+
+def test_the_price_chart_covers_the_trade(client, waiting, monkeypatch):
+    run = _finished(client, monkeypatch)
+    chart = client.get(f"/runs/{run['id']}/chart", params={"trade": 1}).json()
+    times = [bar["time"] for bar in chart["bars"]]
+    assert times == sorted(times)
+    assert chart["entry_bar"] in times and chart["exit_bar"] in times
+    assert client.get(f"/runs/{run['id']}/chart", params={"trade": 0}).status_code == 404
+    sign_up(client, "other@example.com")
+    assert client.get(f"/runs/{run['id']}/chart", params={"trade": 1}).status_code == 404
+
+
+def test_the_old_backtester_is_gone_but_its_history_is_readable(client, waiting):
+    assert client.post("/backtest", json={}).status_code in (404, 405)
+    assert client.post("/correlation", json={}).status_code == 404
+    assert client.get("/backtest/history").json() == []
+    assert client.get("/backtest/1").status_code == 404

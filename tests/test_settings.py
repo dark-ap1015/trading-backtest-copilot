@@ -59,8 +59,8 @@ def test_dotenv_is_loaded_before_the_clients_are_created(tmp_path):
     shutil.copytree(ROOT / "backend", tmp_path / "backend", ignore=shutil.ignore_patterns("__pycache__"))
     (tmp_path / ".env").write_text("ANTHROPIC_API_KEY=from-dotenv\nDATABASE_URL=sqlite:///from-dotenv.db\n")
     code = (
-        "import backend.api, backend.db, backend.classifier as c; "
-        "print(c.client.api_key, backend.db.engine.url)"
+        "import backend.api, backend.db, anthropic; "
+        "print(anthropic.Anthropic().api_key, backend.db.engine.url)"
     )
     env = {k: v for k, v in os.environ.items() if k not in {"ANTHROPIC_API_KEY", "DATABASE_URL"}}
     env["PYTHONPATH"] = str(tmp_path)

@@ -15,8 +15,6 @@ os.environ.update(
     CORS_ORIGINS="http://localhost:5173",
     ANTHROPIC_API_KEY="not-a-real-key",
     E2B_API_KEY="not-a-real-key",
-    ALPACA_API_KEY="not-a-real-key",
-    ALPACA_SECRET_KEY="not-a-real-key",
 )
 
 import pytest  # noqa: E402

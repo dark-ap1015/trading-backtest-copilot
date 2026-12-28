@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime, timedelta
 
+import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
@@ -11,8 +12,10 @@ from backend.auth import get_current_user
 from backend.db import get_db
 from backend.engine.contracts import CONTRACTS
 from backend.engine.profiles import PropProfile, all_presets, public_presets
+from backend.engine.sessions import EASTERN
 from backend.engine.trades import Costs
 from backend.market_data import DataError
+from backend.market_data.bars_view import trade_window
 from backend.market_data.store import read_manifest
 from backend.models import Run, StrategyDraft, User
 from backend.pipeline import PipelineError, worker
@@ -23,6 +26,12 @@ from backend.pipeline.spec import ParsedStrategy, StrategySpec
 from backend.settings import settings
 
 router = APIRouter()
+
+# The engine handles these itself, so changing them can't change which signals are right.
+_ENGINE_ONLY = {
+    "name", "assumptions", "contracts", "risk_dollars", "max_trades_per_day", "flat_by_et",
+    "breakeven_after_points", "breakeven_after_r", "trail_points", "trail_after_points",
+}  # fmt: skip
 
 
 def _presets() -> dict[str, PropProfile]:
@@ -112,6 +121,19 @@ class RunRequest(BaseModel):
     slippage_ticks: int = Field(default=1, ge=0, le=100)
     start: date | None = None
     end: date | None = None
+    based_on: int | None = None  # an earlier test this one was copied from
+
+
+def _reusable_code(req: RunRequest, user: User, db: Session) -> str | None:
+    """Reuse an earlier test's signal code when the entry rules haven't changed, so only the change is compared."""
+    if req.based_on is None:
+        return None
+    parent = _own_run(req.based_on, user, db)
+    if parent.status != "done" or parent.data_source != settings.market_data_source:
+        return None
+    wanted = req.spec.model_dump(mode="json", exclude=_ENGINE_ONLY)
+    same = StrategySpec.model_validate(parent.spec).model_dump(mode="json", exclude=_ENGINE_ONLY) == wanted
+    return parent.code if same else None
 
 
 def _profile(req: RunRequest) -> PropProfile:
@@ -150,7 +172,7 @@ def create_run(req: RunRequest, user: User = Depends(get_current_user), db: Sess
     run = Run(
         user_id=user.id, kind="test", status="queued", description=req.description, spec=req.spec.model_dump(mode="json"),
         profile=_profile(req).model_dump(mode="json"), costs=costs.model_dump(), period=period,
-        data_source=settings.market_data_source,
+        data_source=settings.market_data_source, code=_reusable_code(req, user, db),
     )  # fmt: skip
     return _add_run(db, user, run)
 
@@ -199,3 +221,25 @@ def get_run(run_id: int, user: User = Depends(get_current_user), db: Session = D
     run = _own_run(run_id, user, db)
     names = ("description", "spec", "profile", "costs", "period", "code", "result", "review", "engine_version", "data_version")
     return _summary(run) | {name: getattr(run, name) for name in names}
+
+
+@router.get("/runs/{run_id}/chart")
+def trade_chart(run_id: int, trade: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Price bars around one trade of a finished test."""
+    run = _own_run(run_id, user, db)
+    if run.status != "done":
+        raise HTTPException(409, "This test has no trades to show yet.")
+    rows = run.result["trades"]
+    if not 1 <= trade <= len(rows):
+        raise HTTPException(404, "We couldn't find that trade.")
+    # Our data licence doesn't allow showing real prices to the public. See CLAUDE.md section 11.
+    if settings.environment == "production" and run.data_source == "databento":
+        raise HTTPException(403, "Price charts aren't available for this data.")
+    try:
+        if read_manifest(run.data_source, run.spec["symbol"])["data_version"] != run.data_version:
+            raise HTTPException(409, "Our price data has changed since this test, so its chart can't be shown.")
+        row = rows[trade - 1]
+        entry, leave = (pd.Timestamp(row[k]).tz_localize(EASTERN) for k in ("entry_time", "exit_time"))
+        return trade_window(run.data_source, run.spec["symbol"], run.spec["bar_minutes"], entry, leave)
+    except DataError as e:
+        raise HTTPException(409, str(e)) from None
