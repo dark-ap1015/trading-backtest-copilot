@@ -35,6 +35,7 @@ export interface Setup {
   markets: Market[]
   synthetic_prices: boolean
   runs_left_today: number
+  approved: boolean
 }
 
 export interface Spec {

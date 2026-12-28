@@ -75,7 +75,7 @@ test("a short password is explained without calling the server", async () => {
 
   expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(/at least 10 characters/)
   expect(screen.getByLabelText("Password")).toHaveFocus()
-  expect(fetchMock.mock.calls.every(([url]) => url.endsWith("/auth/me"))).toBe(true)
+  expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/auth/signup"))).toBe(false)
 })
 
 test("a failed login shows the server's message", async () => {

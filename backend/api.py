@@ -3,26 +3,32 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from backend.auth import NormalizedEmail, authenticate, create_user, get_current_user, get_user_by_email
+from backend.accounts import delete_account
+from backend.auth import NormalizedEmail, authenticate, create_user, get_current_user, get_user_by_email, verify_password
 from backend.db import get_db
-from backend.models import Backtest, User
+from backend.models import Backtest, Run, User
 from backend.pipeline import worker
 from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signups_by_ip
 from backend.runs_api import router as runs_router
 from backend.settings import settings
+from backend.web import client_ip, security_headers, start_error_alerts
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    start_error_alerts()
     worker.fail_interrupted_runs()
     yield
 
 
-app = FastAPI(lifespan=lifespan)
+# The interactive documentation is for development only.
+_docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.environment == "production" else {}
+app = FastAPI(lifespan=lifespan, **_docs)
 app.include_router(runs_router)
 
 app.add_middleware(
@@ -30,7 +36,9 @@ app.add_middleware(
     secret_key=settings.session_secret,
     same_site="lax",
     https_only=settings.secure_cookies,
+    max_age=settings.session_days * 24 * 60 * 60,  # from login; the server rejects older cookies too
 )
+app.middleware("http")(security_headers)
 
 
 app.add_middleware(
@@ -55,10 +63,7 @@ class LoginRequest(BaseModel):
 class UserResponse(BaseModel):
     id: int
     email: str
-
-
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    approved: bool
 
 
 def _reject_if_limited(retry_after: int) -> None:
@@ -71,9 +76,19 @@ def _reject_if_limited(retry_after: int) -> None:
         )
 
 
+@app.get("/health")
+def health(db: Session = Depends(get_db)):
+    """For an uptime monitor. Fails when the database can't be reached."""
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Database unavailable") from None
+    return {"status": "ok"}
+
+
 @app.post("/auth/signup", response_model=UserResponse)
 def signup(req: SignupRequest, request: Request, db: Session = Depends(get_db)):
-    ip = _client_ip(request)
+    ip = client_ip(request)
     _reject_if_limited(signups_by_ip.retry_after(ip))
     signups_by_ip.record(ip)
 
@@ -81,18 +96,18 @@ def signup(req: SignupRequest, request: Request, db: Session = Depends(get_db)):
     if get_user_by_email(db, req.email):
         raise taken
     try:
-        user = create_user(db, req.email, req.password, req.marketing_opt_in)
+        user = create_user(db, req.email, req.password, req.marketing_opt_in, approved=not settings.waitlist)
     except IntegrityError:  # someone signed up with this email a moment ago
         db.rollback()
         raise taken from None
 
     request.session["user_id"] = user.id
-    return UserResponse(id=user.id, email=user.email)
+    return UserResponse(id=user.id, email=user.email, approved=user.approved)
 
 
 @app.post("/auth/login", response_model=UserResponse)
 def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    ip = _client_ip(request)
+    ip = client_ip(request)
     account = f"{ip}|{req.email}"
     _reject_if_limited(max(login_failures_by_account.retry_after(account), login_failures_by_ip.retry_after(ip)))
 
@@ -104,7 +119,7 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
     login_failures_by_account.reset(account)
     request.session["user_id"] = user.id
-    return UserResponse(id=user.id, email=user.email)
+    return UserResponse(id=user.id, email=user.email, approved=user.approved)
 
 
 @app.post("/auth/logout")
@@ -115,7 +130,28 @@ def logout(request: Request):
 
 @app.get("/auth/me", response_model=UserResponse)
 def get_me(user: User = Depends(get_current_user)):
-    return UserResponse(id=user.id, email=user.email)
+    return UserResponse(id=user.id, email=user.email, approved=user.approved)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(max_length=200)
+
+
+@app.delete("/auth/account")
+def remove_account(
+    req: DeleteAccountRequest, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Permanently deletes the account. The password is asked again, so an open laptop isn't enough."""
+    key = f"delete|{user.id}"
+    _reject_if_limited(login_failures_by_account.retry_after(key))
+    if not verify_password(req.password, user.hashed_password):
+        login_failures_by_account.record(key)
+        raise HTTPException(status_code=403, detail="That password isn't right. Nothing was deleted.")
+    if db.scalar(select(Run.id).where(Run.user_id == user.id, Run.status.in_(["queued", "running"])).limit(1)):
+        raise HTTPException(status_code=409, detail="A test is still running. Delete your account when it has finished.")
+    delete_account(db, user)
+    request.session.clear()
+    return {"message": "Account deleted"}
 
 
 # Backtests saved by the old stock backtester. They used different maths, so they are read-only.

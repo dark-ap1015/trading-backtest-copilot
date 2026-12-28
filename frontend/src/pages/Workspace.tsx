@@ -4,6 +4,7 @@ import { Logo } from "../components/Logo"
 import { brand } from "../config/brand"
 import { useDocumentTitle } from "../lib/useDocumentTitle"
 import { useSession } from "../session/context"
+import Account from "../workspace/Account"
 import Builder from "../workspace/Builder"
 import Compare from "../workspace/Compare"
 import History from "../workspace/History"
@@ -45,6 +46,9 @@ export default function Workspace() {
             <button type="button" className="nav-link" onClick={() => setHistoryOpen(true)}>
               History
             </button>
+            <Link to="/app/account" className="nav-link">
+              Account
+            </Link>
             <button type="button" className="nav-link" onClick={handleLogout}>
               Log out
             </button>
@@ -89,6 +93,7 @@ export default function Workspace() {
           <Route path="runs/:id" element={<RunPage />} />
           <Route path="compare" element={<Compare />} />
           <Route path="legacy/:id" element={<Legacy />} />
+          <Route path="account" element={<Account />} />
         </Routes>
       </main>
     </div>

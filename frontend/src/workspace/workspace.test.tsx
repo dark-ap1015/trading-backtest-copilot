@@ -15,6 +15,7 @@ const SETUP = {
   markets: [{ symbol: "ES", name: "E-mini", first_day: "2024-01-02", last_day: "2024-12-31" }],
   synthetic_prices: true,
   runs_left_today: 5,
+  approved: true,
 }
 const READY: Parsed = { status: "ready", message: "Check these.", spec: SPEC, questions: [], unsupported: [] }
 const VERDICT: Verdict = {
@@ -153,4 +154,20 @@ test("a strategy with no trades says so", async () => {
   await openPage("/app/runs/7")
   await screen.findByRole("heading", { level: 1, name: "This strategy made no trades" }, find)
   expect(screen.queryByRole("heading", { name: "Price chart" })).not.toBeInTheDocument()
+})
+
+test("a waiting account sees the waitlist, not the builder", async () => {
+  stubServer({ "/setup": () => ({ ...SETUP, approved: false }) })
+  await openPage("/app")
+  await screen.findByRole("heading", { name: "You're on the waitlist" }, find)
+  expect(screen.queryByLabelText("Strategy")).not.toBeInTheDocument()
+})
+
+test("deleting the account sends the password and returns to the landing page", async () => {
+  const calls = stubServer({ "/auth/account": () => ({}), "/auth/logout": () => ({}) })
+  await openPage("/app/account")
+  fireEvent.change(await screen.findByLabelText("Your password", {}, find), { target: { value: "my-password-1" } })
+  fireEvent.click(screen.getByRole("button", { name: "Delete my account permanently" }))
+  await screen.findByRole("heading", { level: 1, name: /survives/ }, find)
+  expect(calls.find((c) => c.path === "/auth/account")!.body).toEqual({ password: "my-password-1" })
 })

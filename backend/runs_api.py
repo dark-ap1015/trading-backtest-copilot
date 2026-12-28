@@ -17,7 +17,7 @@ from backend.engine.trades import Costs
 from backend.market_data import DataError
 from backend.market_data.bars_view import trade_window
 from backend.market_data.store import read_manifest
-from backend.models import Run, StrategyDraft, User
+from backend.models import DeletedUsage, Run, StrategyDraft, User
 from backend.pipeline import PipelineError, worker
 from backend.pipeline.llm import Usage
 from backend.pipeline.parser import Answer, parse_strategy
@@ -48,12 +48,35 @@ def _lock(db: Session, user: User) -> None:
     db.execute(select(User.id).where(User.id == user.id).with_for_update())
 
 
-def _runs_used(db: Session, user: User) -> int:
-    """Runs in the last 24 hours. One that failed before using any AI doesn't count."""
+def _runs_used(db: Session, user: User | None = None) -> int:
+    """Runs in the last 24 hours, for one user or everyone. One that failed before using any AI doesn't count."""
     counted = or_(Run.status != "failed", Run.output_tokens > 0)
-    return db.scalar(
-        select(func.count()).select_from(Run).where(Run.user_id == user.id, Run.created_at >= _today(), counted)
-    )
+    query = select(func.count()).select_from(Run).where(Run.created_at >= _today(), counted)
+    if user is not None:
+        return db.scalar(query.where(Run.user_id == user.id))
+    return db.scalar(query) + _deleted(db, "run")
+
+
+def _deleted(db: Session, kind: str) -> int:
+    """Today's usage by accounts that have since been deleted."""
+    where = (DeletedUsage.kind == kind, DeletedUsage.created_at >= _today())
+    return db.scalar(select(func.count()).select_from(DeletedUsage).where(*where))
+
+
+def _check_approved(user: User) -> None:
+    if not user.approved:
+        raise HTTPException(403, "You're on the waitlist. You can run tests once your account is approved.")
+
+
+def _runs_left(db: Session, user: User) -> int:
+    if not settings.new_tests_enabled:
+        return 0
+    return max(0, min(settings.runs_per_day - _runs_used(db, user), settings.runs_per_day_total - _runs_used(db)))
+
+
+def _check_switch() -> None:
+    if not settings.new_tests_enabled:
+        raise HTTPException(503, "New tests are paused for now. Your saved tests are still here.")
 
 
 @router.get("/setup")
@@ -70,7 +93,8 @@ def setup(user: User = Depends(get_current_user), db: Session = Depends(get_db))
         "presets": [p.model_dump(mode="json") for p in _presets().values()],
         "markets": markets,
         "synthetic_prices": settings.market_data_source == "synthetic",
-        "runs_left_today": max(0, settings.runs_per_day - _runs_used(db, user)),
+        "runs_left_today": _runs_left(db, user),
+        "approved": user.approved,
     }
 
 
@@ -83,7 +107,12 @@ class ParseRequest(BaseModel):
 
 @router.post("/strategies/parse", response_model=ParsedStrategy)
 def parse(req: ParseRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _check_approved(user)
+    _check_switch()
     _lock(db, user)
+    everyone = db.scalar(select(func.count()).select_from(StrategyDraft).where(StrategyDraft.created_at >= _today()))
+    if everyone + _deleted(db, "draft") >= settings.drafts_per_day_total:
+        raise HTTPException(429, "We've reached today's limit for all users. Try again tomorrow.")
     used = db.scalar(
         select(func.count())
         .select_from(StrategyDraft)
@@ -148,11 +177,15 @@ def _profile(req: RunRequest) -> PropProfile:
 
 
 def _add_run(db: Session, user: User, run: Run) -> dict:
+    _check_approved(user)
+    _check_switch()
     _lock(db, user)
     if db.scalar(select(Run.id).where(Run.user_id == user.id, Run.status.in_(["queued", "running"])).limit(1)):
         raise HTTPException(409, "You already have a test running. Wait for it to finish.")
     if _runs_used(db, user) >= settings.runs_per_day:
         raise HTTPException(429, f"You've used your {settings.runs_per_day} tests for today. Try again tomorrow.")
+    if _runs_used(db) >= settings.runs_per_day_total:
+        raise HTTPException(429, "We've reached today's limit for all users. Try again tomorrow.")
     try:
         check_job(worker.job_for(run))
     except PipelineError as e:
@@ -233,7 +266,7 @@ def trade_chart(run_id: int, trade: int, user: User = Depends(get_current_user),
     if not 1 <= trade <= len(rows):
         raise HTTPException(404, "We couldn't find that trade.")
     # Our data licence doesn't allow showing real prices to the public. See CLAUDE.md section 11.
-    if settings.environment == "production" and run.data_source == "databento":
+    if settings.environment == "production" and run.data_source == "databento" and not settings.allow_public_market_data:
         raise HTTPException(403, "Price charts aren't available for this data.")
     try:
         if read_manifest(run.data_source, run.spec["symbol"])["data_version"] != run.data_version:

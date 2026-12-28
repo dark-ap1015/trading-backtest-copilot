@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 to 4 are approved. 5 is built and waiting for approval.
+- **Current phase:** 0 to 5 are approved. Next: 6
 
 ---
 
@@ -528,9 +528,19 @@ A shell's own `ANTHROPIC_API_KEY` or `E2B_API_KEY` overrides `.env`. If a key is
 
 **Phase 5: Workspace.** Everything in section 8. Replace the landing page sample with a real run if licensing allows.
 *Done when:* someone new can go from sign up to understanding a result without help.
+Approved by the owner before this was tried with a new user; still to do.
 
 **Phase 6: Launch readiness.** Verified presets, data licence, legal review, rate limits, secure cookies, error monitoring,
 backups, spend caps, deployment.
+
+The first goal is a **private test** for invited traders. *Done when:* an invited trader can sign up at a real address and
+finish a test, spending is capped, errors reach the owner, and a backup has been restored.
+
+- **Part A, hardening (built):** waitlist (the owner chose it over an invite code), account deletion, limits across all users and an off switch, visitor address behind a proxy,
+  production setting checks, safety headers, no public API docs, `/health`, error webhook, 14-day login, `docs/DEPLOY.md`.
+- **Part B, deployment (needs the owner):** choose hosting (costs money) and a domain, deploy, test, restore a backup.
+- **Part C, before public launch:** data licence, verified rules, legal review, name check, support email, password reset.
+- Not built: emailing people when they are approved, or confirming email addresses. Logging out clears the cookie, but a copied cookie works until it expires.
 
 ### Still to check from earlier phases
 The cloud session that built phases 0 to 4 had no API keys and could not open these websites. Remove an item once it is done.

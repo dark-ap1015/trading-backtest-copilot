@@ -189,3 +189,19 @@ def test_the_old_backtester_is_gone_but_its_history_is_readable(client, waiting)
     assert client.post("/correlation", json={}).status_code == 404
     assert client.get("/backtest/history").json() == []
     assert client.get("/backtest/1").status_code == 404
+
+
+def test_limits_apply_across_all_users(client, waiting, monkeypatch):
+    monkeypatch.setattr(settings, "runs_per_day_total", 1)
+    assert client.post("/runs", json=REQUEST).status_code == 202
+    sign_up(client, "second@example.com")
+    assert client.get("/setup").json()["runs_left_today"] == 0
+    reply = client.post("/runs", json=REQUEST)
+    assert (reply.status_code, "all users" in reply.json()["detail"]) == (429, True)
+
+
+def test_new_tests_can_be_switched_off(client, waiting, monkeypatch):
+    monkeypatch.setattr(settings, "new_tests_enabled", False)
+    assert client.post("/strategies/parse", json={"description": "x"}).status_code == 503
+    assert client.post("/runs", json=REQUEST).status_code == 503
+    assert client.get("/runs").status_code == 200

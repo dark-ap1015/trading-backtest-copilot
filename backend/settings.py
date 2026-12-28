@@ -30,6 +30,17 @@ class Settings(BaseSettings):
     e2b_template: str = "strategy-signals"
     runs_per_day: int = 5
     drafts_per_day: int = 40
+    # Across all users, so many accounts can't run up the AI bill.
+    runs_per_day_total: int = 30
+    drafts_per_day_total: int = 200
+    new_tests_enabled: bool = True  # the off switch
+
+    session_days: int = 14  # how long a login lasts
+    # False puts new accounts on a waitlist until you approve them. Unset: open in development, waitlist online.
+    open_signup: bool | None = None
+    proxy_hops: int = 0  # how many trusted proxies sit in front of the server
+    allow_public_market_data: bool = False  # only with written permission from the data provider
+    error_webhook_url: str = ""  # server errors are announced here
 
     @model_validator(mode="after")
     def _check_session_secret(self) -> "Settings":
@@ -41,10 +52,25 @@ class Settings(BaseSettings):
                     f"SESSION_SECRET must be at least {_MIN_SECRET_LENGTH} characters in production. "
                     "Generate one with: openssl rand -hex 32"
                 )
+            self._check_production()
         elif not self.session_secret:
             self.session_secret = secrets.token_hex(32)
             logger.warning("SESSION_SECRET is not set. Users will be logged out on every restart.")
         return self
+
+    def _check_production(self) -> None:
+        origins = self.cors_origin_list
+        if not origins or any(not o.startswith("https://") for o in origins):
+            raise ValueError("In production CORS_ORIGINS must list your https:// website address")
+        if self.market_data_source == "databento" and not self.allow_public_market_data:
+            raise ValueError(
+                "Real market data can't be shown online without the provider's permission. "
+                "Use MARKET_DATA_SOURCE=synthetic, or set ALLOW_PUBLIC_MARKET_DATA=true once you have it in writing."
+            )
+
+    @property
+    def waitlist(self) -> bool:
+        return self.environment == "production" if self.open_signup is None else not self.open_signup
 
     @property
     def sqlalchemy_url(self) -> str:
