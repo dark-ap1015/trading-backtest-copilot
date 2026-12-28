@@ -36,7 +36,7 @@ export function SignupPage() {
     <AuthForm
       mode="signup"
       title="Create your account"
-      intro="Describe a setup and run your first test in minutes."
+      intro="Create an account to join the waitlist. We're letting a few traders in at a time."
       button="Create account"
       busyButton="Creating account..."
       footer={

@@ -175,8 +175,8 @@ Never skip heading levels to get a size.
 A visitor must know **what it is**, **that it is for them**, and **what to click**.
 
 ### Header
-Sticky, on a solid background. Logo at the far left. On the right: **Log in** (text link), then **Get started** (amber).
-On desktop, small anchor links in the middle: How it works, Pass rate, FAQ. On mobile, keep the logo and Get started
+Sticky, on a solid background. Logo at the far left. On the right: **Log in** (text link), then **Join the waitlist** (amber).
+On desktop, small anchor links in the middle: How it works, Pass rate, FAQ. On mobile, keep the logo and that button
 visible and put the rest in a menu. Signed-in users see **Open app** instead.
 
 ### Sections, in order
@@ -539,7 +539,7 @@ finish a test, spending is capped, errors reach the owner, and a backup has been
 - **Part A, hardening (built):** waitlist (the owner chose it over an invite code), account deletion, limits across all users and an off switch, visitor address behind a proxy,
   production setting checks, safety headers, no public API docs, `/health`, error webhook, 14-day login, `docs/DEPLOY.md`.
 - **Part B, deployment (needs the owner):** choose hosting (costs money) and a domain, deploy, test, restore a backup.
-- **Part C, before public launch:** data licence, verified rules, legal review, name check, support email, password reset.
+- **Part C, before public launch:** data licence, verified rules, legal review, name check, password reset.
 - Not built: emailing people when they are approved, or confirming email addresses. Logging out clears the cookie, but a copied cookie works until it expires.
 
 ### Still to check from earlier phases
@@ -605,7 +605,7 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Decision | Default until decided |
 |---|---|
 | Final name | Floorline AI |
-| Support email | None yet, so contact links are hidden |
+| Support email | aarenpanbusiness@gmail.com, set in `brand.ts` |
 | Portfolio project or paid product? | Build for real users; no payments yet |
 | Which presets at launch? | Topstep 50K, Apex 50K, Custom. None shown until verified |
 | Correlation feature | Removed, as the owner decided |

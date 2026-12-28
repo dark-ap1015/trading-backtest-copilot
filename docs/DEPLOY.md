@@ -63,8 +63,16 @@ python -m backend.users waiting
 python -m backend.users approve name@example.com
 ```
 
-No email is sent, so tell people yourself. Email addresses aren't confirmed: approve only addresses you're expecting.
+`approve` shows the account and asks you to type `y`. No email is sent, so tell people yourself. Email addresses aren't confirmed: approve only addresses you're expecting.
 Everyone who had an account before the waitlist is already approved.
+
+If someone emails to ask for their account to be removed, check the message came from the address on the account, then:
+
+```bash
+python -m backend.users delete name@example.com
+```
+
+It shows the account and asks you to type `y`. It can't be undone.
 
 ## Limit what it can cost
 

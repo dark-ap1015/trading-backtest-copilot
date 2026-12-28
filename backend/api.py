@@ -3,15 +3,15 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from backend.accounts import delete_account
+from backend.accounts import delete_account, has_running_test
 from backend.auth import NormalizedEmail, authenticate, create_user, get_current_user, get_user_by_email, verify_password
 from backend.db import get_db
-from backend.models import Backtest, Run, User
+from backend.models import Backtest, User
 from backend.pipeline import worker
 from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signups_by_ip
 from backend.runs_api import router as runs_router
@@ -147,7 +147,7 @@ def remove_account(
     if not verify_password(req.password, user.hashed_password):
         login_failures_by_account.record(key)
         raise HTTPException(status_code=403, detail="That password isn't right. Nothing was deleted.")
-    if db.scalar(select(Run.id).where(Run.user_id == user.id, Run.status.in_(["queued", "running"])).limit(1)):
+    if has_running_test(db, user):
         raise HTTPException(status_code=409, detail="A test is still running. Delete your account when it has finished.")
     delete_account(db, user)
     request.session.clear()

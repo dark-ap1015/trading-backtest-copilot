@@ -94,7 +94,6 @@ def setup(user: User = Depends(get_current_user), db: Session = Depends(get_db))
         "markets": markets,
         "synthetic_prices": settings.market_data_source == "synthetic",
         "runs_left_today": _runs_left(db, user),
-        "approved": user.approved,
     }
 
 

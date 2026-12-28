@@ -2,13 +2,19 @@
 
     python -m backend.users waiting
     python -m backend.users approve name@example.com
+    python -m backend.users delete name@example.com
 """
 
 import argparse
 import sys
 
-from backend.accounts import approve, waiting
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from backend.accounts import approve, delete_account, has_running_test, waiting
+from backend.auth import get_user_by_email
 from backend.db import SessionLocal
+from backend.models import Backtest, Run
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("waiting", help="list the accounts waiting for approval")
     commands.add_parser("approve", help="let an account run tests").add_argument("email", nargs="+")
+    commands.add_parser("delete", help="permanently delete one account and its data").add_argument("email")
     args = parser.parse_args(argv)
 
     with SessionLocal() as db:
@@ -25,10 +32,52 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{user.created_at:%Y-%m-%d}  {user.email}")
             print(f"{len(people)} waiting")
             return 0
-        missing = [email for email in args.email if not approve(db, email)]
+        if args.command == "delete":
+            return _delete(db, args.email)
+        missing = False
         for email in args.email:
-            print(f"No account for {email}" if email in missing else f"Approved {email}")
+            user = get_user_by_email(db, email)
+            if user is None:
+                print(f"No account for {email}")
+                missing = True
+            elif user.approved:
+                print(f"{user.email} is already approved")
+            else:
+                print(f"{user.email}  signed up {user.created_at:%Y-%m-%d}")
+                if _confirmed("Approve this account?"):
+                    approve(db, user.email)
+                    print(f"Approved {user.email}")
+                else:
+                    print(f"Not approved: {user.email}")
         return 1 if missing else 0
+
+
+def _delete(db: Session, email: str) -> int:
+    user = get_user_by_email(db, email)
+    if user is None:
+        print(f"No account for {email}")
+        return 1
+    tests = db.scalar(select(func.count()).select_from(Run).where(Run.user_id == user.id))
+    old = db.scalar(select(func.count()).select_from(Backtest).where(Backtest.user_id == user.id))
+    status = "approved" if user.approved else "waiting"
+    print(f"{user.email}  signed up {user.created_at:%Y-%m-%d}, {status}, {tests} tests, {old} old backtests")
+    if has_running_test(db, user):
+        print("A test is still running. Try again when it has finished. Nothing was deleted.")
+        return 1
+    if not _confirmed("Permanently delete this account and its data? This can't be undone."):
+        print(f"Not deleted: {user.email}")
+        return 0
+    address = user.email
+    delete_account(db, user)
+    print(f"Deleted {address}")
+    return 0
+
+
+def _confirmed(question: str) -> bool:
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:  # nobody there to answer
+        return False
 
 
 if __name__ == "__main__":

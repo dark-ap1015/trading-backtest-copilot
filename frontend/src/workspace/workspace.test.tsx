@@ -15,7 +15,6 @@ const SETUP = {
   markets: [{ symbol: "ES", name: "E-mini", first_day: "2024-01-02", last_day: "2024-12-31" }],
   synthetic_prices: true,
   runs_left_today: 5,
-  approved: true,
 }
 const READY: Parsed = { status: "ready", message: "Check these.", spec: SPEC, questions: [], unsupported: [] }
 const VERDICT: Verdict = {
@@ -156,11 +155,25 @@ test("a strategy with no trades says so", async () => {
   expect(screen.queryByRole("heading", { name: "Price chart" })).not.toBeInTheDocument()
 })
 
-test("a waiting account sees the waitlist, not the builder", async () => {
-  stubServer({ "/setup": () => ({ ...SETUP, approved: false }) })
-  await openPage("/app")
-  await screen.findByRole("heading", { name: "You're on the waitlist" }, find)
-  expect(screen.queryByLabelText("Strategy")).not.toBeInTheDocument()
+const WAITING = { "/auth/me": () => ({ id: 1, email: "a@example.com", approved: false }) }
+
+test.each(["/app", "/app/runs/7", "/app/compare?a=1&b=2", "/app/legacy/1", "/app/anything"])(
+  "a waiting account sees the waitlist at %s and nothing is loaded",
+  async (path) => {
+    const calls = stubServer(WAITING)
+    await openPage(path)
+    await screen.findByRole("heading", { name: "You're on the waitlist" }, find)
+    expect(screen.queryByLabelText("Strategy")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "New test" })).not.toBeInTheDocument()
+    expect(calls.map((c) => c.path).filter((p) => p !== "/auth/me")).toEqual([])
+  },
+)
+
+test("a waiting account can still open the Account page", async () => {
+  stubServer(WAITING)
+  await openPage("/app/account")
+  expect(await screen.findByRole("button", { name: "Delete my account permanently" }, find)).toBeInTheDocument()
 })
 
 test("deleting the account sends the password and returns to the landing page", async () => {

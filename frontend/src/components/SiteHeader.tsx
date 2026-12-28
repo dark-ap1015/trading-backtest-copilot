@@ -18,7 +18,7 @@ export default function SiteHeader() {
       className="sticky top-0 z-20 border-b border-line bg-surface"
       onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
     >
-      <div className="container-page flex min-h-[72px] items-center justify-between gap-3">
+      <div className="container-page flex min-h-[72px] items-center justify-between gap-2 sm:gap-3">
         <Link to="/" className="inline-flex min-h-11 items-center text-brand">
           <Logo />
         </Link>
@@ -31,7 +31,7 @@ export default function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 lg:gap-6">
+        <div className="flex items-center gap-1 sm:gap-2 lg:gap-6">
           {signedIn ? (
             <Link to="/app" className="btn-primary px-4 sm:px-6">
               Open app
@@ -41,14 +41,14 @@ export default function SiteHeader() {
               <Link to="/login" className="nav-link hidden lg:inline-flex">
                 Log in
               </Link>
-              <Link to="/signup" className="btn-primary px-4 whitespace-nowrap sm:px-6">
-                Get started
+              <Link to="/signup" className="btn-primary px-3 text-sm whitespace-nowrap sm:px-6 sm:text-base">
+                Join the waitlist
               </Link>
             </>
           )}
           <button
             type="button"
-            className="inline-flex size-11 items-center justify-center text-ink lg:hidden"
+            className="-mr-2 inline-flex size-11 items-center justify-center text-ink sm:mr-0 lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}

@@ -104,7 +104,8 @@ export function PrivacyPage() {
       </ul>
       <h2>What we use it for</h2>
       <ul>
-        <li>Your email and password: to sign you in.</li>
+        <li>Your email: to decide who gets access from the waitlist, and to sign you in.</li>
+        <li>Your password: to sign you in.</li>
         <li>Your strategies and settings: to run your tests and show you the results and history.</li>
         <li>Usage counts and network address: to limit cost and abuse.</li>
         <li>Your choice about product updates: we only send them if you ticked the box.</li>
@@ -141,11 +142,14 @@ export function PrivacyPage() {
         with nothing that identifies you, to enforce daily limits. Companies that processed your data for us, listed
         above, may keep it under their own terms.
       </p>
+      <p>
+        If you can't log in, email <Contact /> from the address on your account and ask us to remove it.
+      </p>
       <h2>To be completed with a lawyer</h2>
       <p>
         <strong>
-          [Legal entity, how long data is kept, where it is stored, your rights by region, and how to request a copy or
-          deletion]
+          [Legal entity, how long data is kept, where it is stored, your rights by region, and how to request a copy of
+          your data]
         </strong>
       </p>
       <h2>Contact</h2>

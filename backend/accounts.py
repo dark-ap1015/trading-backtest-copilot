@@ -22,6 +22,12 @@ def approve(db: Session, email: str) -> bool:
     return True
 
 
+def has_running_test(db: Session, user: User) -> bool:
+    """An account can't be deleted while the worker is still writing to one of its tests."""
+    query = select(Run.id).where(Run.user_id == user.id, Run.status.in_(["queued", "running"])).limit(1)
+    return db.scalar(query) is not None
+
+
 def delete_account(db: Session, user: User) -> None:
     """Remove the user, their tests, readings and old backtests. This can't be undone."""
     since = datetime.now(UTC) - timedelta(days=1)

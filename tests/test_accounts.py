@@ -1,4 +1,7 @@
+import pytest
+
 from backend import users
+from backend.db import SessionLocal
 from backend.models import Backtest, DeletedUsage, Run, StrategyDraft, User
 from backend.pipeline import worker
 from backend.settings import settings
@@ -17,12 +20,12 @@ def test_a_waiting_account_cannot_use_the_ai_until_approved(client, waiting, mon
     monkeypatch.setattr(settings, "open_signup", False)
     sign_up(client, "new@example.com")
     assert client.get("/auth/me").json()["approved"] is False
-    assert client.get("/setup").json()["approved"] is False
     assert client.post("/strategies/parse", json={"description": "x"}).status_code == 403
     assert client.post("/runs", json=REQUEST).status_code == 403
 
     assert users.main(["waiting"]) == 0
     assert "new@example.com" in capsys.readouterr().out
+    monkeypatch.setattr("builtins.input", lambda question: "y")
     assert users.main(["approve", "NEW@example.com"]) == 0
     assert users.main(["approve", "nobody@example.com"]) == 1
 
@@ -71,3 +74,66 @@ def test_deleting_an_account_does_not_reset_the_shared_limit(client, waiting, db
 
 def test_deleting_needs_a_signed_in_user(client):
     assert remove(client).status_code == 401
+
+
+@pytest.mark.parametrize("answer", ["", "n", "no", "yess", None])
+def test_approval_shows_the_address_and_needs_a_yes(client, monkeypatch, capsys, answer):
+    monkeypatch.setattr(settings, "open_signup", False)
+    sign_up(client, "new@example.com")
+
+    def reply(question):
+        assert "new@example.com  signed up" in capsys.readouterr().out  # shown before asking
+        if answer is None:
+            raise EOFError
+        return answer
+
+    monkeypatch.setattr("builtins.input", reply)
+    assert users.main(["approve", "new@example.com"]) == 0
+    assert "Not approved" in capsys.readouterr().out
+    assert client.get("/auth/me").json()["approved"] is False
+
+
+def test_approving_an_approved_account_asks_nothing(client, monkeypatch, capsys):
+    sign_up(client, "in@example.com")
+    monkeypatch.setattr("builtins.input", lambda question: pytest.fail("should not ask"))
+    assert users.main(["approve", "in@example.com"]) == 0
+    assert "already approved" in capsys.readouterr().out
+
+
+def test_a_waiting_account_cannot_run_a_final_check(client, waiting, monkeypatch):  # noqa: F811
+    FakeClaude(fenced(GOOD_CODE), REVIEW).install(monkeypatch)
+    sign_up(client, "w@example.com")
+    run_id = client.post("/runs", json=REQUEST).json()["id"]
+    worker.do_run(run_id)
+    with SessionLocal() as db:  # back on the waitlist, with a finished test
+        db.query(User).filter_by(email="w@example.com").update({"approved": False})
+        db.commit()
+    assert client.post(f"/runs/{run_id}/final-check").status_code == 403
+
+
+def test_a_waiting_account_can_delete_itself(client, db, monkeypatch):
+    monkeypatch.setattr(settings, "open_signup", False)
+    sign_up(client, "w@example.com")
+    assert remove(client).status_code == 200
+    assert db.query(User).count() == 0
+
+
+def test_the_delete_command_removes_one_account_after_a_yes(client, waiting, db, monkeypatch, capsys):  # noqa: F811
+    FakeClaude(fenced(GOOD_CODE), REVIEW).install(monkeypatch)
+    sign_up(client, "go@example.com")
+    run_id = client.post("/runs", json=REQUEST).json()["id"]
+    monkeypatch.setattr("builtins.input", lambda question: pytest.fail("should not ask"))
+    assert users.main(["delete", "go@example.com"]) == 1  # still running
+    assert users.main(["delete", "nobody@example.com"]) == 1
+    worker.do_run(run_id)
+
+    monkeypatch.setattr("builtins.input", lambda question: "")
+    assert users.main(["delete", "go@example.com"]) == 0
+    assert "go@example.com  signed up" in capsys.readouterr().out
+    assert db.query(User).count() == 2
+
+    monkeypatch.setattr("builtins.input", lambda question: "y")
+    assert users.main(["delete", "GO@example.com"]) == 0
+    db.expire_all()
+    assert [u.email for u in db.query(User)] == ["a@example.com"]
+    assert db.query(Run).count() == 0

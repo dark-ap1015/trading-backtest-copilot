@@ -48,6 +48,7 @@ def test_existing_users_are_kept_and_emails_lowercased(alembic_config):
     user = read_users()[0]
     assert (user["username"], user["email"]) == ("old0", "old@example.com")
     assert not user["marketing_opt_in"]
+    assert user["approved"]  # an account from before the waitlist isn't locked out
     command.check(alembic_config)
 
 
