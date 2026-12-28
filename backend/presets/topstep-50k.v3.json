@@ -1,0 +1,27 @@
+{
+  "id": "topstep-50k",
+  "version": 3,
+  "account_size": 50000,
+  "profit_target": 3000,
+  "max_drawdown": 2000,
+  "firm": "Topstep",
+  "label": "Topstep 50K Trading Combine",
+  "drawdown_mode": "eod_trailing",
+  "drawdown_lock_balance": 50000,
+  "daily_loss_limit": null,
+  "consistency_pct": 55,
+  "min_trading_days": 2,
+  "max_calendar_days": null,
+  "max_minis": 5,
+  "max_micros": 50,
+  "flat_by_et": "16:10",
+  "source_url": "https://help.topstep.com/en/articles/8284197-trading-combine-parameters",
+  "notes": [
+    "Checked by the owner against Topstep's Trading Combine Parameters page in December 2026.",
+    "A $1,000 daily loss limit is optional and is left off here.",
+    "Topstep states there is no time limit.",
+    "Not modelled: no new mini positions, and at most 3 micros, from 5 minutes before to 5 minutes after CPI, FOMC, NFP and PPI releases.",
+    "Not modelled: Topstep can temporarily lower position limits when markets are very volatile."
+  ],
+  "verified_on": "2026-12-27"
+}

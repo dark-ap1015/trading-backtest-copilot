@@ -1,5 +1,6 @@
 import pytest
 
+from backend.engine import profiles
 from backend.models import Run, StrategyDraft
 from backend.pipeline import worker
 from backend.pipeline.run import execute
@@ -117,6 +118,8 @@ def test_edited_rules_are_not_shown_as_a_firms_own(client, waiting):
 
 
 def test_production_hides_unverified_presets(client, waiting, monkeypatch):
+    unverified = {id: p.model_copy(update={"verified_on": None}) for id, p in profiles.all_presets().items()}
+    monkeypatch.setattr(profiles, "all_presets", lambda: unverified)
     monkeypatch.setattr(settings, "environment", "production")
     assert client.get("/setup").json()["presets"] == []
     assert client.post("/runs", json=REQUEST).status_code == 422

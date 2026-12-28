@@ -335,7 +335,8 @@ def test_problems_found_before_spending_anything(prices):
     with pytest.raises(PipelineError, match="over this account's limit of 5"):
         check_job(job(spec=spec(contracts=6)))
     with pytest.raises(PipelineError, match="no micro contract limit"):
-        check_job(job(spec=spec(symbol="MES"), profile=all_presets()["apex-50k-intraday"]))
+        unknown = all_presets()["apex-50k-intraday"].model_copy(update={"max_micros": None})
+        check_job(job(spec=spec(symbol="MES"), profile=unknown))
     with pytest.raises(PipelineError, match="no synthetic data for NQ"):
         check_job(job(spec=spec(symbol="NQ")))
     with pytest.raises(PipelineError, match="at least 50"):

@@ -66,7 +66,7 @@ export default function Workspace() {
         </div>
         {brand.inDevelopment && (
           <p className="bg-brand-tint px-5 py-2 text-center text-sm font-medium text-brand">
-            In development. Firm rules are not yet checked, so confirm them with your firm.
+            In development. Firm rules change, so confirm them with your firm.
           </p>
         )}
       </header>

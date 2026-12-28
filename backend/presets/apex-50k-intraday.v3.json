@@ -1,0 +1,25 @@
+{
+  "id": "apex-50k-intraday",
+  "version": 3,
+  "account_size": 50000,
+  "profit_target": 3000,
+  "max_drawdown": 2000,
+  "firm": "Apex Trader Funding",
+  "label": "Apex 50K evaluation, intraday drawdown (Tradovate)",
+  "drawdown_mode": "intraday_trailing",
+  "drawdown_lock_balance": null,
+  "daily_loss_limit": null,
+  "consistency_pct": null,
+  "min_trading_days": 0,
+  "max_calendar_days": 30,
+  "max_minis": 6,
+  "max_micros": 60,
+  "flat_by_et": "16:59",
+  "source_url": "https://apextraderfunding.com/help-center/evaluation-accounts-ea/intraday-trailing-drawdown-evaluations/",
+  "notes": [
+    "Checked by the owner against Apex's pages in December 2026.",
+    "Positions must be closed before 4:59 PM Eastern.",
+    "On Tradovate the floor trails the peak indefinitely. On Rithmic and WealthCharts it stops at $53,000, which this preset does not apply."
+  ],
+  "verified_on": "2026-12-28"
+}

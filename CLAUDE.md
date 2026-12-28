@@ -301,13 +301,14 @@ Store presets as versioned files, save the full profile with every run so old re
 
 Presets are in `backend/presets/`. In December 2026 Claude read Topstep's help pages and set
 version 2 from them. Apex's pages refuse automated requests, so the owner pasted the two evaluation pages for version 2.
-**No person has checked any value on a firm's site, so every preset has an empty `verified_on` and `public_presets()` returns none.**
+In December 2026 the owner checked every value on the firms' pages. Version 3 of all three presets has a `verified_on`
+date and is shown publicly. The Apex presets follow Tradovate; on Rithmic and WealthCharts the floor stops at $53,000.
 
-| 50K evaluation | Target | Drawdown | Daily loss | Consistency | Size | Still unknown |
+| 50K evaluation | Target | Drawdown | Daily loss | Consistency | Size | Notes |
 |---|---|---|---|---|---|---|
 | Topstep | $3,000 | $2,000 end-of-day, locks at $50,000 | Optional $1,000, off in the preset | Best day at most 55% | 5 minis or 50 micros | No time limit; at least 2 trading days |
-| Apex, end-of-day | $3,000 | $2,000 end-of-day, locks at $53,000 on some platforms | $1,000, stops the day | None | 6 minis, 30 days | Micro limit, flat time; lock and daily loss action not on the page |
-| Apex, intraday | $3,000 | $2,000 intraday, no lock on Tradovate | None | None | 6 minis, 30 days | Micro limit, flat time; lock not on the page |
+| Apex, end-of-day | $3,000 | $2,000 end-of-day, no lock on Tradovate | $1,000, stops the day | None | 6 minis or 60 micros, 30 days | Flat before 16:59 ET; 30 days |
+| Apex, intraday | $3,000 | $2,000 intraday, no lock on Tradovate | None | None | 6 minis or 60 micros, 30 days | Flat before 16:59 ET; 30 days |
 
 Topstep must be flat by 16:10 ET. It also limits new positions for 5 minutes either side of CPI, FOMC, NFP and PPI releases
 (no minis, at most 3 micros), and can tighten limits in volatile markets. **The engine models neither**; see section 15. Apex's end-of-day evaluation lasts 30 calendar days. To change a preset, add a file with a
@@ -546,11 +547,7 @@ finish a test, spending is capped, errors reach the owner, and a backup has been
 ### Still to check from earlier phases
 The cloud session that built phases 0 to 4 had no API keys and could not open these websites. Remove an item once it is done.
 
-Claude can do these on the owner's computer:
-- [ ] **Apex gaps:** micro limit, flat time, floor lock and daily loss action. These are on other Apex help pages.
-
 These need the owner:
-- [ ] Check each preset value on the firm's site, so `verified_on` can be set. For Apex, open the pages in a browser.
 - [ ] Open CME's four contract spec pages.
 - [ ] Compare several real trades with a chart (the last part of phase 3).
 - [ ] Databento display licence: the owner emailed them in December 2026. Waiting for a reply. Until then, real data
