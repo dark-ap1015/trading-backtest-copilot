@@ -10,6 +10,7 @@ import json
 import sys
 import time
 
+from backend.db import SessionLocal
 from backend.engine.profiles import all_presets
 from backend.engine.trades import Costs
 from backend.pipeline import PipelineError
@@ -18,6 +19,7 @@ from backend.pipeline.llm import Usage
 from backend.pipeline.parser import Answer, parse_strategy
 from backend.pipeline.run import Job, Progress, check_job, execute
 from backend.pipeline.sandbox import build_template
+from backend.private_use import data_problem
 from backend.settings import settings
 
 
@@ -71,6 +73,9 @@ def try_strategy(args) -> int:
     job = Job(
         spec, all_presets()[args.preset], Costs(commission_cents=round(args.commission * 100)), settings.market_data_source
     )
+    with SessionLocal() as db:
+        if problem := data_problem(db, job.source):
+            raise PipelineError(problem)
     check_job(job)
     done = execute(job, progress)
     if done.result["synthetic"]:

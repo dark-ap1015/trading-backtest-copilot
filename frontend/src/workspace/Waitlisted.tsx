@@ -1,7 +1,15 @@
 import { brand } from "../config/brand"
 
 /** What an account sees on every page except Account until it is approved. */
-export default function Waitlisted({ emailUpdates }: { emailUpdates: boolean }) {
+export default function Waitlisted({ emailUpdates, closed }: { emailUpdates: boolean; closed: boolean }) {
+  if (closed) {
+    return (
+      <div className="container-page max-w-[640px] py-12">
+        <h1 className="text-[28px] leading-tight lg:text-[38px]">Your account isn't approved</h1>
+        <p className="mt-3">It can't run tests. You can delete it under Account.</p>
+      </div>
+    )
+  }
   return (
     <div className="container-page max-w-[640px] py-12">
       <h1 className="text-[28px] leading-tight lg:text-[38px]">You're on the waitlist</h1>

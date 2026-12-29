@@ -73,16 +73,28 @@ def _smaller(spec: StrategySpec) -> StrategySpec | None:
     return None
 
 
-def execute(job: Job, progress: Progress, make_box: BoxFactory = E2BBox) -> Outcome:
-    check_job(job)
+def execute(
+    job: Job,
+    progress: Progress,
+    make_box: BoxFactory = E2BBox,
+    *,
+    synthetic: pd.DataFrame | None = None,
+    reviewer: Callable[[dict, Usage], dict | None] | None = None,
+) -> Outcome:
+    """Run one job. The demo passes made-up bars held in memory, and no reviewer, so nothing is read or sent."""
     spec, contract = job.spec, job.spec.contract
-
     progress.on_stage("reading_data")
-    try:
-        bars = load_bars(job.source, spec.symbol, job.start, job.end)
-        data_version = read_manifest(job.source, spec.symbol)["data_version"]
-    except DataError as e:
-        raise PipelineError(str(e)) from None
+    if synthetic is None:
+        check_job(job)
+        try:
+            bars = load_bars(job.source, spec.symbol, job.start, job.end)
+            data_version = read_manifest(job.source, spec.symbol)["data_version"]
+        except DataError as e:
+            raise PipelineError(str(e)) from None
+    elif job.source == "synthetic":
+        bars, data_version = synthetic, "demo"
+    else:
+        raise ValueError("Bars passed in directly must be synthetic")
     days = list(pd.DatetimeIndex(bars["trading_day"].unique()))
     if job.unseen_from:
         unseen_from = pd.Timestamp(job.unseen_from)
@@ -122,7 +134,7 @@ def execute(job: Job, progress: Progress, make_box: BoxFactory = E2BBox) -> Outc
     review = None
     if result["trades"]:
         progress.on_stage("writing_review")
-        review = write_review(review_facts(job, result, period), progress.usage)
+        review = (reviewer or write_review)(review_facts(job, result, period), progress.usage)
     if review and job.unseen_from:
         review["next_test"] = None  # ideas taken from the unseen days would tune the strategy to them
     return Outcome(made.code, result, review, period, data_version)

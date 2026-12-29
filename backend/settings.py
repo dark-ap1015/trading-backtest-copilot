@@ -36,10 +36,14 @@ class Settings(BaseSettings):
     new_tests_enabled: bool = True  # the off switch
 
     session_days: int = 14  # how long a login lasts
-    # False puts new accounts on a waitlist until you approve them. Unset: open in development, waitlist online.
-    open_signup: bool | None = None
+    # Who can make an account: anyone (open), anyone but they wait for approval (waitlist), or nobody (closed).
+    # Unset: open in development, closed in production. Closed still lets existing accounts log in.
+    signups: Literal["open", "waitlist", "closed"] | None = None
     proxy_hops: int = 0  # how many trusted proxies sit in front of the server
-    allow_public_market_data: bool = False  # only with written permission from the data provider
+    # Real data online. The first is for showing it to other people and needs a licence that says so.
+    allow_public_market_data: bool = False
+    # The second is for the owner alone: sign-ups closed and exactly one account. See backend/private_use.py.
+    private_use_data: bool = False
     error_webhook_url: str = ""  # server errors are announced here
 
     # Waitlist emails, sent through Gmail. Both empty means no email is sent.
@@ -68,11 +72,13 @@ class Settings(BaseSettings):
         origins = self.cors_origin_list
         if not origins or any(not o.startswith("https://") for o in origins):
             raise ValueError("In production CORS_ORIGINS must list your https:// website address")
-        if self.market_data_source == "databento" and not self.allow_public_market_data:
+        if self.market_data_source == "databento" and not self.allow_public_market_data and not self.private_use_data:
             raise ValueError(
-                "Real market data can't be shown online without the provider's permission. "
-                "Use MARKET_DATA_SOURCE=synthetic, or set ALLOW_PUBLIC_MARKET_DATA=true once you have it in writing."
+                "Real market data is blocked online. Use MARKET_DATA_SOURCE=synthetic, set PRIVATE_USE_DATA=true "
+                "if only you will use it, or ALLOW_PUBLIC_MARKET_DATA=true with a licence to show it to others."
             )
+        if self.private_use_data and not self.allow_public_market_data and self.signup_mode != "closed":
+            raise ValueError("PRIVATE_USE_DATA needs SIGNUPS=closed")
         if self.email_enabled and not self.app_url.startswith("https://"):
             raise ValueError("In production APP_URL must be your https:// website address, for the links in emails")
 
@@ -81,8 +87,8 @@ class Settings(BaseSettings):
         return bool(self.gmail_address and self.gmail_app_password)
 
     @property
-    def waitlist(self) -> bool:
-        return self.environment == "production" if self.open_signup is None else not self.open_signup
+    def signup_mode(self) -> Literal["open", "waitlist", "closed"]:
+        return self.signups or ("closed" if self.environment == "production" else "open")
 
     @property
     def sqlalchemy_url(self) -> str:

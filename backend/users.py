@@ -1,5 +1,6 @@
-"""Run the waitlist from a terminal.
+"""Manage accounts from a terminal.
 
+    python -m backend.users create you@example.com    (asks for the password, hidden)
     python -m backend.users waiting
     python -m backend.users approve name@example.com
     python -m backend.users delete name@example.com
@@ -9,32 +10,45 @@ Approving sends an email when GMAIL_ADDRESS and GMAIL_APP_PASSWORD are set. Dele
 """
 
 import argparse
+import getpass
 import sys
+import warnings
 
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.accounts import approve, delete_account, has_running_test, waiting
-from backend.auth import get_user_by_email
+from backend.auth import NormalizedEmail, create_user, get_user_by_email
 from backend.db import SessionLocal
 from backend.mail import send, send_approved
-from backend.models import Backtest, Run
+from backend.models import Backtest, Run, User
 from backend.settings import settings
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m backend.users", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("create", help="make an approved account, even with sign-ups closed").add_argument("email")
     commands.add_parser("waiting", help="list the accounts waiting for approval")
     commands.add_parser("approve", help="let an account run tests").add_argument("email", nargs="+")
     commands.add_parser("delete", help="permanently delete one account and its data").add_argument("email")
     commands.add_parser("test-email", help="check that email sending works").add_argument("email")
-    args = parser.parse_args(argv)
+    args, extra = parser.parse_known_args(argv)
+    if extra and args.command == "create":
+        # Never repeat what was typed: it is probably a password.
+        print("Give only the email address. You'll be asked for the password, so it isn't saved in your shell history.")
+        print("If you just typed a password there, choose a different one.")
+        return 2
+    if extra:
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
 
     if args.command == "test-email":
         return _test_email(args.email)
 
     with SessionLocal() as db:
+        if args.command == "create":
+            return _create(db, args.email)
         if args.command == "waiting":
             people = waiting(db)
             for user in people:
@@ -60,6 +74,48 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     print(f"Not approved: {user.email}")
         return 1 if missing else 0
+
+
+def _create(db: Session, email: str) -> int:
+    try:
+        email = TypeAdapter(NormalizedEmail).validate_python(email)
+    except ValidationError:
+        print("That isn't an email address.")  # not repeated, in case it was a password
+        return 1
+    if get_user_by_email(db, email):
+        print(f"There is already an account for {email}")
+        return 1
+    if settings.private_use_data and db.scalar(select(func.count()).select_from(User)):
+        print("PRIVATE_USE_DATA is on, which allows exactly one account. No account was made.")
+        return 1
+    password = _new_password()
+    if password is None:
+        return 1
+    create_user(db, email, password, approved=True)
+    print(f"Created {email}")
+    return 0
+
+
+def _new_password() -> str | None:
+    """Typed twice without being shown. Refused if the terminal can't hide it."""
+    if not sys.stdin.isatty():
+        print("Run this in a terminal, so the password can be typed privately.")
+        return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass("Password (at least 10 characters): ")
+            again = getpass.getpass("Type it again: ")
+    except (getpass.GetPassWarning, EOFError, KeyboardInterrupt):
+        print("\nThe password couldn't be read privately. No account was made.")
+        return None
+    if password != again:
+        print("The two passwords don't match. No account was made.")
+    elif not 10 <= len(password) <= 200:
+        print("Use 10 to 200 characters. No account was made.")
+    else:
+        return password
+    return None
 
 
 def _tell(email: str) -> None:

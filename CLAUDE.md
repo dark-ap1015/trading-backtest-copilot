@@ -4,7 +4,7 @@ Instructions for refactoring this repository into a prop firm backtester for fut
 Read this whole file before starting a phase. Update it when a decision changes.
 
 - **Working name:** Floorline AI (not final; see section 3)
-- **Current phase:** 0 to 5 are approved. Next: 6
+- **Current phase:** 0 to 5 are approved. Phase 6 is in progress: private use and a public synthetic demo.
 
 ---
 
@@ -79,12 +79,15 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 |---|---|
 | `api.py` | App setup, login routes, and read-only routes for old backtests |
 | `runs_api.py` | `/setup`, `/strategies/parse`, `/runs`, `/runs/{id}`, `/runs/{id}/chart`, `/runs/{id}/final-check` |
+| `private_use.py` | Whether real data may be used on this server |
+| `accounts.py`, `users.py`, `mail.py` | Waitlist, account deletion, the terminal command, waitlist emails |
+| `demo.py` | Builds the public demo's saved results from random prices |
 | `pipeline/` | Reading a strategy, signal code, sandbox, look-ahead check, results, review, background worker |
 | `auth.py`, `rate_limit.py` | Email login, bcrypt hashing; in-memory limits (single server only; use the real client IP behind a proxy) |
 | `settings.py`, `db.py` | Settings from `.env`; SQLAlchemy engine |
 | `models.py` | `User`, `Run`, `StrategyDraft`, and the old `Backtest` |
 | `engine/` | Contracts, sessions, bars, `trades.py` (fills and costs), `evaluation.py` (prop rules, pass rate), `profiles.py` |
-| `presets/` | One JSON file per firm account and version. **Verify** before launch |
+| `presets/` | One JSON file per firm account and version. Version 3 of each is verified |
 | `market_data/` | Databento importer, checks, Parquet storage, synthetic bars, chart window, command line |
 
 **Frontend** (`frontend/`, React 19 + Vite, TypeScript, Tailwind, react-router). Tokens and button styles are in `src/index.css`
@@ -92,14 +95,15 @@ Never promise profit, funding or passing. Avoid "guaranteed", "beat the prop fir
 | File | Does |
 |---|---|
 | `App.tsx`, `session/` | Routes and login state |
-| `pages/Landing.tsx`, `AuthPage.tsx`, `LegalPage.tsx` | Public pages |
+| `pages/Landing.tsx`, `Demo.tsx`, `AuthPage.tsx`, `LegalPage.tsx` | Public pages |
+| `demo/` | Saved synthetic results. Never edit by hand |
 | `pages/Workspace.tsx`, `workspace/` | The signed-in app: builder, results, price chart, history, compare, legacy |
 | `charts/` | Balance and floor chart, plus labelled sample numbers |
 
 The old stock backtester and the correlation feature were removed in phase 5. Its saved backtests stay in the database and show as Legacy.
 
 `brand.inDevelopment` in `frontend/src/config/brand.ts` shows an "in development" notice on the landing page and app. Keep
-it on until prop rule testing works. The Risk page has the CFTC Rule 4.41 statement, copied from ecfr.gov.
+it on until the public launch. The Risk page has the CFTC Rule 4.41 statement, copied from ecfr.gov.
 
 ---
 
@@ -175,7 +179,8 @@ Never skip heading levels to get a size.
 A visitor must know **what it is**, **that it is for them**, and **what to click**.
 
 ### Header
-Sticky, on a solid background. Logo at the far left. On the right: **Log in** (text link), then **Join the waitlist** (amber).
+Sticky, on a solid background. Logo at the far left. On the right: **Log in** (text link), then one amber button that
+follows `SIGNUPS`: **See the demo** (closed), **Join the waitlist** (waitlist) or **Get started** (open).
 On desktop, small anchor links in the middle: How it works, Pass rate, FAQ. On mobile, keep the logo and that button
 visible and put the rest in a menu. Signed-in users see **Open app** instead.
 
@@ -185,7 +190,8 @@ visible and put the rest in a menu. Signed-in users see **Open app** instead.
    - `h1`: "Find out if your strategy survives the prop firm rules."
    - Lead: "Describe your futures setup in plain English. We test it on historical data against your evaluation's
      drawdown, daily loss and consistency rules."
-   - Primary button: **Test my strategy** (to sign up). Link: "See an example result" (scrolls to section 3).
+   - Primary button: **See the demo** while sign-ups are closed, otherwise **Test my strategy** (to sign up). Link:
+     "See an example result" (scrolls to section 3).
    - Visual: a real product view with the equity line above the red dashed floor line, plus a result label.
 2. **The problem**
    - `h2`: "A profitable strategy can still blow the account."
@@ -215,6 +221,13 @@ visible and put the rest in a menu. Signed-in users see **Open app** instead.
 ---
 
 ## 7. Sign up and sign in (`/signup`, `/login`)
+
+`SIGNUPS` is `open`, `waitlist` or `closed`; unset means open in development and closed in production. The server
+enforces it. While closed there are no sign-up buttons or waitlist wording, and existing accounts still log in. The
+owner makes their account with `python -m backend.users create <email>`, which only takes the password hidden.
+
+`/demo` is public: two saved examples built by `python -m backend.demo` from random prices, with no login, AI call or
+stored price data. A test rebuilds them and compares. Rebuild after any change to results.
 
 Based on the owner's reference screenshots: a soft, light background with one centred white card (about 480px wide).
 
@@ -424,7 +437,8 @@ How phase 4 does this (`backend/pipeline/`):
 - **Not supported yet:** resting entry orders, exits on an indicator or after a time, and partial profits. Claude must say so.
 - **Limits:** 5 runs and 40 readings in 24 hours, and one run at a time. A run that fails before using AI doesn't count.
 - **One server process only:** starting the server marks unfinished runs as failed, so a second process would stop the first one's runs.
-- Synthetic prices are the default (`MARKET_DATA_SOURCE`) and every result says so. Unverified presets are hidden in production.
+- Synthetic prices are the default (`MARKET_DATA_SOURCE`) and every result says so. Unverified presets are hidden in production;
+  all three current presets are verified.
 
 ### 10.1 Claude API notes
 - Put model names in settings: `MODEL_CODE=claude-opus-5-6` for signal code, `MODEL_TEXT=claude-sonnet-5-6` for parsing and
@@ -455,16 +469,33 @@ Passwords use `bcrypt` directly. Hashes made earlier through Passlib stay valid,
 
 ### Accounts the owner needs
 - **Anthropic** and **E2B:** already in use.
-- **Databento:** needed for phase 2. Alpaca does not appear to offer CME futures data. Pay-as-you-go 1-minute history
+- **Databento:** used for the imported price history. Alpaca does not appear to offer CME futures data. Pay-as-you-go 1-minute history
   was reported at about $70/GB, which suggests a small one-time cost for four symbols. Get an exact quote with the
   API's cost lookup and **show it to the owner before downloading.** Never download inside a user request.
 - **Email:** Gmail with an app password, for waitlist emails (`backend/mail.py`). Password reset will need it too.
-- **Hosting and managed Postgres:** phase 6.
+- **Hosting and managed Postgres:** not chosen. Render was recommended.
 
-### Market data licence: resolve before public launch
-Personal use of historical data and showing it to customers are different licences. Ask Databento (and CME if they
-say so) in writing whether we may show charts and results based on this data to paying and non-paying users, and what it
-costs. Until then, keep the app private. This could affect the whole business model, so ask early.
+### Market data licence
+
+**Databento's written answers, December 2026** (as reported by the owner):
+
+| Use | Answer |
+|---|---|
+| The owner's own private use, storing data on their computer or a private cloud server only they can access | Covered |
+| Private AI-assisted analysis | Covered |
+| Sharing data or results with anyone, or commercial use | Needs more licensing. Quoted: Plus plan from $1,500 a month on an annual contract, plus exchange fees. Results computed from their data count as derived data |
+| Users connecting their own Databento accounts | Not answered |
+
+**The owner's reading, not Databento's words:** "private AI-assisted analysis" includes sending real bars to E2B and
+result figures to Anthropic for the owner's own tests. Confirming this with Databento in writing is still worthwhile.
+
+Rules that follow:
+- Real data and results are for the owner only. Never put them in git, the demo, the README or screenshots.
+- On the owner's computer and in their own private tests, real data may go to E2B and Anthropic.
+- In production it needs `PRIVATE_USE_DATA=true`, sign-ups closed and exactly one account. This is checked at startup,
+  before every test and before showing results (`backend/private_use.py`).
+- `ALLOW_PUBLIC_MARKET_DATA` is only for public display with a licence that says so.
+- A public or paid product needs a new licence (Databento, another source or CME directly) or users' own data.
 
 ### Data handling
 - Store 1-minute bars as Parquet, by symbol and year, outside git (`data/` in `.gitignore`).
@@ -484,7 +515,7 @@ How phase 2 does this (`backend/market_data/`):
   13:15 ET. The list is by date (2022 to 2026), so add new years.
 - First real import (December 2026): ES, MES, NQ, MNQ from 2022-01-03 to 2026-12-24, $25.76. Contracts switch at
   00:00 UTC. The long gap on 2025-11-28 is CME's data centre outage. Databento marks some days as reduced quality.
-  Its licence limits this data to internal use: showing it to app users needs permission.
+  See the market data licence above for what it may be used for.
 - A day is "incomplete" with more than 2 regular-hours minutes missing or any gap over 60 minutes.
 - An import with more than 1% bad bars is refused. `data_version` changes when any stored bar changes; save it with runs.
 
@@ -521,9 +552,9 @@ Phase 5 decided that final checks suggest no changes.
 How phase 5 does this:
 - A copied test reuses the earlier signal code when the entry rules, market, bars, window, stop and target are unchanged.
 - The equity chart is the SVG chart, showing one typical account after each trade. The price chart is `lightweight-charts`.
-- The price chart is refused in production for Databento prices (licence).
+- Real prices and results are refused in production unless the licence rules in section 11 are met.
 - Topstep's news-release limits are shown as "Not modelled", not simulated.
-- The landing page keeps its sample data until the licence allows a real run.
+- The landing page keeps its made-up sample data. The demo page shows engine runs on synthetic prices.
 
 A shell's own `ANTHROPIC_API_KEY` or `E2B_API_KEY` overrides `.env`. If a key is rejected, check that first.
 
@@ -534,15 +565,17 @@ Approved by the owner before this was tried with a new user; still to do.
 **Phase 6: Launch readiness.** Verified presets, data licence, legal review, rate limits, secure cookies, error monitoring,
 backups, spend caps, deployment.
 
-The first goal is a **private test** for invited traders. *Done when:* an invited trader can sign up at a real address and
-finish a test, spending is capped, errors reach the owner, and a backup has been restored.
+The first goal changed in December 2026, after Databento's answer: **the owner's own private use on real data, plus a
+public demo on synthetic data.** Invited traders can only be offered synthetic prices until there is a licence.
+*Done when:* the demo is public, the owner can log in at a real address and finish a test on real data, nobody else
+can, spending is capped, errors reach the owner, and a backup has been restored.
 
-- **Part A, hardening (built):** waitlist (the owner chose it over an invite code), account deletion, limits across all users and an off switch, visitor address behind a proxy,
-  production setting checks, safety headers, no public API docs, `/health`, error webhook, 14-day login, `docs/DEPLOY.md`.
-- **Part B, deployment (needs the owner):** choose hosting (costs money) and a domain, deploy, test, restore a backup.
-- **Part C, before public launch:** data licence, verified rules, legal review, name check, password reset.
-- Waitlist emails (the owner chose Gmail): one on joining, one on approval, none on rejection.
-- Not built: confirming email addresses. Logging out clears the cookie, but a copied cookie works until it expires.
+- **Done:** hardening (limits, off switch, account deletion, safety headers, `/health`, error webhook, 14-day login),
+  waitlist with Gmail emails, verified presets, closed sign-ups, the demo, private-use checks, `docs/DEPLOY.md`.
+- **Deployment (needs the owner):** choose hosting (costs money) and a domain, deploy, test, restore a backup.
+- **Before a public launch:** data licence, legal review, name check, password reset.
+- Not built: confirming email addresses; uploading your own price data. Logging out clears the cookie, but a copied
+  cookie works until it expires.
 
 ### Still to check from earlier phases
 The cloud session that built phases 0 to 4 had no API keys and could not open these websites. Remove an item once it is done.
@@ -550,8 +583,8 @@ The cloud session that built phases 0 to 4 had no API keys and could not open th
 These need the owner:
 - [ ] Open CME's four contract spec pages.
 - [ ] Compare several real trades with a chart (the last part of phase 3).
-- [ ] Databento display licence: the owner emailed them in December 2026. Waiting for a reply. Until then, real data
-  stays private and is not sent to E2B or Anthropic.
+- [ ] Databento: confirm in writing that E2B and Anthropic count as private use, and ask whether users may connect
+  their own Databento accounts.
 - [ ] Check the name, domain and trademarks, and have a lawyer review the legal pages.
 
 On the owner's computer, never open, print or edit `.env`. Ask before running anything that costs money.
@@ -585,6 +618,8 @@ ruff check .
 python -m backend.market_data --help                    # futures data tools
 python -m backend.engine --help                         # run the example strategy through the engine
 python -m backend.pipeline --help                       # test a strategy written in plain English (uses AI credit)
+python -m backend.users --help                          # make, approve and delete accounts
+python -m backend.demo                                  # rebuild the public demo (free)
 
 # From frontend/
 npm run dev          # http://localhost:5173
@@ -605,8 +640,9 @@ Run all the checks before finishing any phase. First-time setup is in `README.md
 | Final name | Floorline AI |
 | Support email | aarenpanbusiness@gmail.com, set in `brand.ts` |
 | Portfolio project or paid product? | Build for real users; no payments yet |
-| Which presets at launch? | Topstep 50K, Apex 50K, Custom. None shown until verified |
+| Which presets at launch? | Topstep 50K, Apex 50K end-of-day and intraday, Custom. All verified |
 | Correlation feature | Removed, as the owner decided |
 | Old backtests | Keep, labelled Legacy |
 | Free run limit | 5 per user per day |
+| Data for other users | None until licensed. Options: a paid licence, CME directly, FirstRate, or users' own uploads |
 | Topstep's news-release limits: model them, or state them as a limit? | Noted in the preset; not modelled |

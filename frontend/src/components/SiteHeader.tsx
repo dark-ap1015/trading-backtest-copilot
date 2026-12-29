@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router"
+import { useSignups } from "../lib/useSignups"
 import { useSession } from "../session/context"
 import { Logo } from "./Logo"
 
@@ -12,6 +13,12 @@ const SECTIONS = [
 export default function SiteHeader() {
   const [open, setOpen] = useState(false)
   const signedIn = useSession().status === "signedIn"
+  const { signups } = useSignups()
+  const main = {
+    open: { to: "/signup", label: "Get started" },
+    waitlist: { to: "/signup", label: "Join the waitlist" },
+    closed: { to: "/demo", label: "See the demo" },
+  }[signups]
 
   return (
     <header
@@ -41,8 +48,8 @@ export default function SiteHeader() {
               <Link to="/login" className="nav-link hidden lg:inline-flex">
                 Log in
               </Link>
-              <Link to="/signup" className="btn-primary px-3 text-sm whitespace-nowrap sm:px-6 sm:text-base">
-                Join the waitlist
+              <Link to={main.to} className="btn-primary px-3 text-sm whitespace-nowrap sm:px-6 sm:text-base">
+                {main.label}
               </Link>
             </>
           )}

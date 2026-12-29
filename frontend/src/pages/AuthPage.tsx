@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router"
 import { LogoMark } from "../components/Logo"
 import { apiUrl } from "../config/api"
 import { useDocumentTitle } from "../lib/useDocumentTitle"
+import { useSignups } from "../lib/useSignups"
 import { useSession } from "../session/context"
 
 const MIN_PASSWORD = 10
@@ -13,6 +14,7 @@ interface FieldErrors {
 }
 
 export function LoginPage() {
+  const { signups } = useSignups()
   return (
     <AuthForm
       mode="login"
@@ -20,23 +22,42 @@ export function LoginPage() {
       button="Log in"
       busyButton="Logging in..."
       footer={
-        <>
-          New here?{" "}
-          <Link to="/signup" className="link inline-flex min-h-11 items-center">
-            Create an account
+        signups === "closed" ? (
+          <Link to="/demo" className="link inline-flex min-h-11 items-center">
+            See the demo
           </Link>
-        </>
+        ) : (
+          <>
+            New here?{" "}
+            <Link to="/signup" className="link inline-flex min-h-11 items-center">
+              Create an account
+            </Link>
+          </>
+        )
       }
     />
   )
 }
 
 export function SignupPage() {
+  const { signups, loading } = useSignups()
+  if (loading) {
+    return (
+      <p role="status" className="p-8 text-muted">
+        Loading...
+      </p>
+    )
+  }
+  if (signups === "closed") return <SignupsClosed />
   return (
     <AuthForm
       mode="signup"
       title="Create your account"
-      intro="Create an account to join the waitlist. We're letting a few traders in at a time."
+      intro={
+        signups === "waitlist"
+          ? "Create an account to join the waitlist. We're letting a few traders in at a time."
+          : "Describe a setup and run your first test in minutes."
+      }
       button="Create account"
       busyButton="Creating account..."
       footer={
@@ -48,6 +69,30 @@ export function SignupPage() {
         </>
       }
     />
+  )
+}
+
+function SignupsClosed() {
+  useDocumentTitle("Sign-ups are closed")
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-linear-to-b from-brand-tint to-canvas px-4 py-10">
+      <div className="w-full max-w-[480px] rounded-card bg-surface p-6 shadow-card sm:p-10">
+        <Link to="/" aria-label="Home" className="inline-flex size-11 items-center text-brand">
+          <LogoMark size={40} />
+        </Link>
+        <h1 className="mt-4 text-[32px] leading-tight tracking-tight">Sign-ups are closed</h1>
+        <p className="mt-2 text-muted">We aren't taking new accounts. You can look at example results without one.</p>
+        <Link to="/demo" className="btn-primary mt-7 w-full">
+          See the demo
+        </Link>
+        <p className="mt-6 border-t border-line pt-4 text-center">
+          Already have an account?{" "}
+          <Link to="/login" className="link inline-flex min-h-11 items-center">
+            Log in
+          </Link>
+        </p>
+      </div>
+    </main>
   )
 }
 

@@ -17,7 +17,7 @@ def remove(client, password=PASSWORD):
 
 
 def test_a_waiting_account_cannot_use_the_ai_until_approved(client, waiting, monkeypatch, capsys):  # noqa: F811
-    monkeypatch.setattr(settings, "open_signup", False)
+    monkeypatch.setattr(settings, "signups", "waitlist")
     sign_up(client, "new@example.com")
     assert client.get("/auth/me").json()["approved"] is False
     assert client.post("/strategies/parse", json={"description": "x"}).status_code == 403
@@ -78,7 +78,7 @@ def test_deleting_needs_a_signed_in_user(client):
 
 @pytest.mark.parametrize("answer", ["", "n", "no", "yess", None])
 def test_approval_shows_the_address_and_needs_a_yes(client, monkeypatch, capsys, answer):
-    monkeypatch.setattr(settings, "open_signup", False)
+    monkeypatch.setattr(settings, "signups", "waitlist")
     sign_up(client, "new@example.com")
 
     def reply(question):
@@ -112,7 +112,7 @@ def test_a_waiting_account_cannot_run_a_final_check(client, waiting, monkeypatch
 
 
 def test_a_waiting_account_can_delete_itself(client, db, monkeypatch):
-    monkeypatch.setattr(settings, "open_signup", False)
+    monkeypatch.setattr(settings, "signups", "waitlist")
     sign_up(client, "w@example.com")
     assert remove(client).status_code == 200
     assert db.query(User).count() == 0
