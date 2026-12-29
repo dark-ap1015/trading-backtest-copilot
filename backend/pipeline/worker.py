@@ -17,6 +17,7 @@ from backend.models import Run
 from backend.pipeline import PipelineError
 from backend.pipeline.run import Job, Progress, execute
 from backend.pipeline.spec import StrategySpec
+from backend.private_use import data_problem
 
 logger = logging.getLogger("uvicorn.error")
 _slots = threading.Semaphore(2)  # runs at the same time; the rest wait as "queued"
@@ -48,6 +49,9 @@ def do_run(run_id: int) -> None:
     try:
         with SessionLocal() as db:
             job = job_for(db.get(Run, run_id))
+            # Checked again here: an account could have been added while the run waited.
+            if problem := data_problem(db, job.source):
+                raise PipelineError(problem)
         _save(run_id, status="running")
         done = execute(job, progress)
         values = dict(

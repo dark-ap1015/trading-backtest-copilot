@@ -179,6 +179,13 @@ test.each([
   expect(await screen.findByText(wording, {}, find)).toBeInTheDocument()
 })
 
+test("with sign-ups closed an unapproved account hears nothing of a waitlist", async () => {
+  stubServer({ "/auth/me": () => ({ id: 1, email: "a@example.com", approved: false, signups: "closed" }) })
+  await openPage("/app")
+  await screen.findByRole("heading", { name: "Your account isn't approved" }, find)
+  expect(document.body).not.toHaveTextContent(/waitlist/i)
+})
+
 test("a waiting account can still open the Account page", async () => {
   stubServer(WAITING)
   await openPage("/app/account")

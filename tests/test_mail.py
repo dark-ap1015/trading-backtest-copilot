@@ -45,7 +45,7 @@ def gmail(monkeypatch):
     monkeypatch.setattr(settings, "gmail_address", "sender@example.com")
     monkeypatch.setattr(settings, "gmail_app_password", "abcd efgh ijkl mnop")
     monkeypatch.setattr(settings, "app_url", "https://app.example.com/")
-    monkeypatch.setattr(settings, "open_signup", False)
+    monkeypatch.setattr(settings, "signups", "waitlist")
     return fake
 
 
@@ -85,9 +85,9 @@ def test_a_failed_email_stops_neither_sign_up_nor_approval(client, gmail, monkey
 
 
 def test_no_email_without_a_waitlist_or_without_setup(client, gmail, monkeypatch):
-    monkeypatch.setattr(settings, "open_signup", True)
+    monkeypatch.setattr(settings, "signups", "open")
     sign_up(client, "open@example.com")
-    monkeypatch.setattr(settings, "open_signup", False)
+    monkeypatch.setattr(settings, "signups", "waitlist")
     monkeypatch.setattr(settings, "gmail_app_password", "")
     sign_up(client, "quiet@example.com")
     assert client.get("/auth/me").json()["email_updates"] is False

@@ -23,6 +23,7 @@ from backend.pipeline.llm import Usage
 from backend.pipeline.parser import Answer, parse_strategy
 from backend.pipeline.run import check_job
 from backend.pipeline.spec import ParsedStrategy, StrategySpec
+from backend.private_use import data_problem
 from backend.settings import settings
 
 router = APIRouter()
@@ -72,6 +73,12 @@ def _runs_left(db: Session, user: User) -> int:
     if not settings.new_tests_enabled:
         return 0
     return max(0, min(settings.runs_per_day - _runs_used(db, user), settings.runs_per_day_total - _runs_used(db)))
+
+
+def _check_data(db: Session, source: str) -> None:
+    """Refuse to use or show real data that the licence doesn't cover here."""
+    if problem := data_problem(db, source):
+        raise HTTPException(403, problem)
 
 
 def _check_switch() -> None:
@@ -178,6 +185,7 @@ def _profile(req: RunRequest) -> PropProfile:
 def _add_run(db: Session, user: User, run: Run) -> dict:
     _check_approved(user)
     _check_switch()
+    _check_data(db, run.data_source)
     _lock(db, user)
     if db.scalar(select(Run.id).where(Run.user_id == user.id, Run.status.in_(["queued", "running"])).limit(1)):
         raise HTTPException(409, "You already have a test running. Wait for it to finish.")
@@ -245,12 +253,14 @@ def _summary(run: Run) -> dict:
 @router.get("/runs")
 def list_runs(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     runs = db.scalars(select(Run).where(Run.user_id == user.id).order_by(Run.id.desc()).limit(100))
-    return [_summary(run) for run in runs]
+    # A verdict is a result, so it is left out when its data can't be shown.
+    return [_summary(run) | ({"verdict": None} if data_problem(db, run.data_source) else {}) for run in runs]
 
 
 @router.get("/runs/{run_id}")
 def get_run(run_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     run = _own_run(run_id, user, db)
+    _check_data(db, run.data_source)
     names = ("description", "spec", "profile", "costs", "period", "code", "result", "review", "engine_version", "data_version")
     return _summary(run) | {name: getattr(run, name) for name in names}
 
@@ -264,9 +274,7 @@ def trade_chart(run_id: int, trade: int, user: User = Depends(get_current_user),
     rows = run.result["trades"]
     if not 1 <= trade <= len(rows):
         raise HTTPException(404, "We couldn't find that trade.")
-    # Our data licence doesn't allow showing real prices to the public. See CLAUDE.md section 11.
-    if settings.environment == "production" and run.data_source == "databento" and not settings.allow_public_market_data:
-        raise HTTPException(403, "Price charts aren't available for this data.")
+    _check_data(db, run.data_source)
     try:
         if read_manifest(run.data_source, run.spec["symbol"])["data_version"] != run.data_version:
             raise HTTPException(409, "Our price data has changed since this test, so its chart can't be shown.")

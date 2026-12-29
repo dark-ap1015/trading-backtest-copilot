@@ -4,6 +4,7 @@ import EvaluationChart from "../charts/EvaluationChart"
 import { HYPOTHETICAL_STATEMENT } from "../config/disclaimer"
 import { money, ruleName, signed, toneOf } from "./format"
 import { summarise } from "./profile"
+import type { SavedWindows } from "./PriceChart"
 import Tabs from "./Tabs"
 import type { Run, Result, TradeRow, Verdict } from "./types"
 
@@ -28,7 +29,9 @@ function Metric({ label, value, note, tone = "text-ink" }: { label: string; valu
   )
 }
 
-export default function Results({ run, result }: { run: Run; result: Result }) {
+/** `demoCharts` is given on the public demo: charts come from the file, and there is no AI review. */
+export default function Results({ run, result, demoCharts }: { run: Run; result: Result; demoCharts?: SavedWindows }) {
+  const Title = demoCharts ? "h2" : "h1"
   const v = result.verdict
   const account = result.example_account
   const breach = account.breach
@@ -142,9 +145,9 @@ export default function Results({ run, result }: { run: Run; result: Result }) {
     <div className="min-w-0 space-y-6">
       <section className={card}>
         {result.synthetic && <p className="sample-tag mb-3">Synthetic prices: random sample data, not real results</p>}
-        <h1 className="text-[28px] leading-tight tracking-tight lg:text-[38px]">
+        <Title className="text-[28px] leading-tight tracking-tight lg:text-[38px]">
           {v.trades === 0 ? "This strategy made no trades" : `Passed in ${v.historical_pass_rate_percent}% of ${v.start_dates} start dates`}
-        </h1>
+        </Title>
         <p className="mt-2 text-lg">
           {v.trades === 0 ? "Loosen or check the entry rules, then run it again." : commonCause(v)}
         </p>
@@ -228,14 +231,19 @@ export default function Results({ run, result }: { run: Run; result: Result }) {
                 </div>
               </div>
               <Suspense fallback={<p role="status" className="text-muted">Loading chart...</p>}>
-                <PriceChart runId={run.id} trade={trade} />
+                <PriceChart runId={run.id} saved={demoCharts} trade={trade} />
               </Suspense>
             </section>
           )}
 
           <section className={card}>
             <h2 className="h3">AI review</h2>
-            {run.review ? (
+            {demoCharts ? (
+              <p className="mt-2 text-muted">
+                The demo makes no AI calls, so there is no review here. In the app, an AI explains what broke the account and
+                suggests one thing to test.
+              </p>
+            ) : run.review ? (
               <div className="mt-3 space-y-3">
                 <p>{run.review.verdict}</p>
                 <p>

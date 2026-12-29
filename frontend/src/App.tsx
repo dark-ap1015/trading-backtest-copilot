@@ -9,6 +9,7 @@ import { useSession } from "./session/context"
 
 // Visitors to the public pages don't need to download the app.
 const Workspace = lazy(() => import("./pages/Workspace"))
+const Demo = lazy(() => import("./pages/Demo"))
 
 function Root() {
   return (
@@ -53,6 +54,14 @@ const routes: RouteObject[] = [
       { path: "/", element: <Landing /> },
       { path: "/login", element: <LoginPage /> },
       { path: "/signup", element: <SignupPage /> },
+      {
+        path: "/demo",
+        element: (
+          <Suspense fallback={<p role="status" className="p-8 text-muted">Loading the demo...</p>}>
+            <Demo />
+          </Suspense>
+        ),
+      },
       { path: "/app/*", element: <RequireSession /> },
       { path: "/terms", element: <TermsPage /> },
       { path: "/privacy", element: <PrivacyPage /> },

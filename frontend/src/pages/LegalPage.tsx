@@ -5,6 +5,7 @@ import SiteFooter from "../components/SiteFooter"
 import { brand } from "../config/brand"
 import { HYPOTHETICAL_STATEMENT } from "../config/disclaimer"
 import { useDocumentTitle } from "../lib/useDocumentTitle"
+import { useSignups } from "../lib/useSignups"
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   useDocumentTitle(title)
@@ -91,6 +92,7 @@ export function TermsPage() {
 }
 
 export function PrivacyPage() {
+  const waitlist = useSignups().signups === "waitlist"
   return (
     <LegalPage title="Privacy policy">
       <p>This page describes what {brand.name} stores today and which companies help us run it.</p>
@@ -98,14 +100,17 @@ export function PrivacyPage() {
       <ul>
         <li>Your email address. Older accounts also have a username.</li>
         <li>A scrambled (hashed) version of your password. We cannot read the original.</li>
-        <li>Whether you chose to receive product updates, and whether your account is still on the waitlist.</li>
+        <li>Whether you chose to receive product updates, and whether your account has been approved.</li>
         <li>The strategies you write, your answers to our questions, the settings you choose, and the results.</li>
         <li>How much AI processing each request used, so we can limit costs.</li>
       </ul>
       <h2>What we use it for</h2>
       <ul>
-        <li>Your email: to decide who gets access from the waitlist, to tell you about your place on it, and to
-          sign you in.</li>
+        <li>
+          {waitlist
+            ? "Your email: to decide who gets access from the waitlist, to tell you about your place on it, and to sign you in."
+            : "Your email: to sign you in."}
+        </li>
         <li>Your password: to sign you in.</li>
         <li>Your strategies and settings: to run your tests and show you the results and history.</li>
         <li>Usage counts and network address: to limit cost and abuse.</li>
@@ -124,9 +129,11 @@ export function PrivacyPage() {
           <strong>Anthropic</strong> receives your strategy text, your answers and figures from your results, including
           the trade that ended an account, so its AI can write the test and explain it.
         </li>
-        <li>
-          <strong>Google</strong> (Gmail) delivers our emails about the waitlist, so it receives your email address.
-        </li>
+        {waitlist && (
+          <li>
+            <strong>Google</strong> (Gmail) delivers our emails about the waitlist, so it receives your email address.
+          </li>
+        )}
         <li>
           <strong>E2B</strong> runs the generated test code in an isolated environment.
         </li>

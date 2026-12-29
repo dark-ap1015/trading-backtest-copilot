@@ -1,7 +1,39 @@
-# Trading Backtest Copilot
+# Floorline AI
 
 Describe a futures day trading strategy in plain English and see whether it would have passed a prop firm
-evaluation, and if not, which rule ended it. The plan is in [CLAUDE.md](CLAUDE.md).
+evaluation, and if not, which rule ended it.
+
+"Floorline AI" is a working name. This is an educational tool, not financial advice. It is not affiliated with any
+prop firm.
+
+![Demo result on synthetic prices: a pass rate across start dates and the most common cause of failure](docs/images/demo-result.png)
+
+![Demo price chart on synthetic prices, with one trade's entry, exit, stop and target](docs/images/demo-price-chart.png)
+
+Both screenshots come from the public demo page (`/demo`), which uses **random, made-up prices**. They are not
+market results.
+
+## How it works
+
+1. You describe a setup. Claude turns it into exact rules, and you check and confirm them.
+2. Claude writes one function that marks entry signals. It runs in an E2B sandbox with no internet and no keys, and
+   is checked for using future prices.
+3. Our own Python fills the trades, takes off costs and applies the evaluation's rules, starting a new evaluation on
+   every trading day. No AI calculates results.
+4. You get the historical pass rate, the rule that failed most, the trades on a price chart and a short AI review.
+
+## Limits
+
+- A historical pass rate is not the chance that you will pass.
+- One-minute bars don't show the order of prices inside a minute. The worst order is assumed, and both are compared.
+- Fills, slippage and commissions are estimates. Real trading differs.
+- The look-ahead check catches common mistakes. It is not proof.
+- Not supported: resting entry orders, exits on an indicator or after a time, partial profits, overnight holds.
+- Markets: ES, MES, NQ and MNQ. Presets: Topstep 50K and Apex 50K (Tradovate rules). Firms change their rules, so
+  check them on the firm's own site.
+- Topstep's limits around news releases are not modelled.
+
+The plan is in [CLAUDE.md](CLAUDE.md).
 
 ## What you need
 
@@ -80,7 +112,13 @@ To develop without buying anything, make random bars. They are stored separately
 python -m backend.market_data synthetic ES NQ --start 2023-01-02 --end 2024-12-31
 ```
 
-For real prices, add `DATABENTO_API_KEY` to `.env`, then ask for the exact price. This is free:
+### Real prices, with your own Databento key
+
+This repository contains no market data. To test on real prices you need your own
+[Databento](https://databento.com) account, and its licence decides what you may do with the data. A personal
+licence does not let you show the data, or results made from it, to anyone else.
+
+Add `DATABENTO_API_KEY` to `.env`, then ask for the exact price. This is free:
 
 ```bash
 python -m backend.market_data quote ES MES NQ MNQ --start 2023-01-03 --end 2024-12-31
@@ -94,8 +132,28 @@ python -m backend.market_data download ES --start 2023-01-03 --end 2024-12-31 --
 python -m backend.market_data import ES --start 2023-01-03 --end 2024-12-31
 ```
 
+To make the website use the imported prices, set `MARKET_DATA_SOURCE=databento` in `.env` and restart the server.
+A test then sends price bars to E2B, and figures from the results to Anthropic. Check that your licence allows that.
+
 `import` prints a coverage report: missing days, gaps, contract rolls and any bars it left out. Nothing is filled in. To
 see it again, run `python -m backend.market_data report ES`.
+
+## Accounts and the demo
+
+`SIGNUPS` in `.env` is `open`, `waitlist` or `closed`. Unset, it is open on your computer and closed in production.
+To make an account while sign-ups are closed:
+
+```bash
+python -m backend.users create you@example.com
+```
+
+It asks for the password without showing it. Never put a password in the command itself.
+
+The demo page shows saved results from random prices. After changing the engine, rebuild it:
+
+```bash
+python -m backend.demo
+```
 
 ## Try the engine
 

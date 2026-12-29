@@ -1,6 +1,7 @@
 # Putting it online
 
-For a private test with invited traders. A public launch also needs everything in CLAUDE.md phase 6.
+The current plan is a site only you can log in to, plus the public demo. A public launch also needs everything in
+CLAUDE.md phase 6.
 
 ## What the host must provide
 
@@ -21,11 +22,11 @@ Set these in the host's settings screen. Never put them in git.
 | `DATABASE_URL` | From the host |
 | `SESSION_SECRET` | A new one: `openssl rand -hex 32`. Changing it logs everyone out |
 | `CORS_ORIGINS` | The website address, starting `https://` |
-| `OPEN_SIGNUP` | Leave empty. New accounts then wait for your approval |
+| `SIGNUPS` | Leave empty. Sign-ups are then closed |
 | `PROXY_HOPS` | How many proxies the host puts in front of you, often 1. Check its documentation |
 | `ANTHROPIC_API_KEY`, `E2B_API_KEY` | Use keys made for this server, so you can cancel them on their own |
 | `DATA_DIR` | A folder on the persistent disk |
-| `MARKET_DATA_SOURCE` | `synthetic`. Real prices need the provider's written permission |
+| `MARKET_DATA_SOURCE` | `synthetic` for the first deploy. See "Private use of real data" |
 | `ERROR_WEBHOOK_URL` | Optional. A Slack or Discord webhook |
 | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | The sending account and its app password. See "Emails" |
 | `APP_URL` | The website address, starting `https://`. Used in email links |
@@ -56,29 +57,64 @@ VITE_API_URL=https://api.example.com npm run build
 Publish `frontend/dist`. Tell the host to serve `index.html` for any path it has no file for, or links such as
 `/app/runs/3` won't open. In `frontend/index.html`, make `og:image` a full `https://` address.
 
-## Let testers in
+## Make your account
 
-New accounts can log in but can't run anything until you approve them. In a shell on the server:
+In a shell on the server, after the first deploy:
+
+```bash
+python -m backend.users create you@example.com
+```
+
+It asks for the password twice without showing it, and the account is ready to use. Don't put the password in the
+command: the command refuses it, because your shell keeps a history.
+
+## Private use of real data
+
+Your data licence covers your own use. The server only allows real data online with sign-ups closed and exactly
+one account. It checks when it starts, before every test and before showing results, and refuses otherwise.
+
+1. Deploy with `MARKET_DATA_SOURCE=synthetic` and make your account (above).
+2. Copy the imported price files from your computer to the server's disk, over SSH. Copy only this folder, and never
+   through git, a public link or a shared drive. Replace the address, and use the server's `DATA_DIR`:
+
+   ```bash
+   ssh you@server 'mkdir -p /var/data/bars'
+   rsync -av data/bars/databento/ you@server:/var/data/bars/databento/
+   ```
+
+   If your host has no `rsync`, `scp -r data/bars/databento you@server:/var/data/bars/` does the same.
+3. In the host's settings, set:
+
+   | Setting | Value |
+   |---|---|
+   | `MARKET_DATA_SOURCE` | `databento` |
+   | `PRIVATE_USE_DATA` | `true` |
+   | `SIGNUPS` | `closed`, or leave empty |
+
+   Leave `ALLOW_PUBLIC_MARKET_DATA` empty. It is only for a licence that lets you show data to other people.
+4. Restart. If the server won't start, the message says which condition failed.
+
+The server doesn't need your Databento key: download and import on your own computer.
+
+Results from real data are stored in the database, so treat database backups as private too. Don't share
+screenshots of real results, and don't add them to this repository. Keep the public demo on synthetic prices.
+
+## Inviting other people (synthetic prices only)
+
+With `MARKET_DATA_SOURCE=synthetic`, `SIGNUPS=waitlist` lets people sign up and wait for you:
 
 ```bash
 python -m backend.users waiting
 python -m backend.users approve name@example.com
+python -m backend.users delete name@example.com    # for a removal request
 ```
 
-`approve` shows the account and asks you to type `y`. If email is set up, approving sends them a message. Otherwise tell them yourself. Email addresses aren't confirmed: approve only addresses you're expecting.
-Everyone who had an account before the waitlist is already approved.
-
-If someone emails to ask for their account to be removed, check the message came from the address on the account, then:
-
-```bash
-python -m backend.users delete name@example.com
-```
-
-It shows the account and asks you to type `y`. It can't be undone.
+`approve` and `delete` show the account and ask you to type `y`. Email addresses aren't confirmed, so approve only
+addresses you're expecting, and check a removal request came from the address on the account.
 
 ## Emails
 
-People get one email when they join the waitlist and one when you approve them. Deleting an account sends nothing.
+Only used with `SIGNUPS=waitlist`. People get one email when they join and one when you approve them. Deleting an account sends nothing.
 
 1. In the Google account that will send, turn on 2-Step Verification.
 2. Create an app password at https://myaccount.google.com/apppasswords.

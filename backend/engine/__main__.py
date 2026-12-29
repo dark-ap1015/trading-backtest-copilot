@@ -11,6 +11,7 @@ from datetime import time
 
 import pandas as pd
 
+from backend.db import SessionLocal
 from backend.engine.bars import resample_bars
 from backend.engine.contracts import CONTRACTS, Contract, get_contract
 from backend.engine.evaluation import BacktestResult, run_backtest, simulate
@@ -19,6 +20,7 @@ from backend.engine.sessions import EASTERN
 from backend.engine.trades import Costs, TradeRules, net_cents
 from backend.market_data import DataError
 from backend.market_data.store import load_bars
+from backend.private_use import data_problem
 
 
 def opening_range_breakout(bars: pd.DataFrame, minutes: int = 15) -> pd.DataFrame:
@@ -93,6 +95,10 @@ def main() -> int:
     parser.add_argument("--end")
     parser.add_argument("--trades", type=int, default=5, help="how many trades to list")
     args = parser.parse_args()
+    with SessionLocal() as db:
+        if problem := data_problem(db, args.source):
+            print(f"Stopped: {problem}", file=sys.stderr)
+            return 1
     try:
         contract = get_contract(args.symbol)
         profile = all_presets()[args.preset]

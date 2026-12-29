@@ -13,12 +13,19 @@ import SiteFooter from "../components/SiteFooter"
 import SiteHeader from "../components/SiteHeader"
 import { brand } from "../config/brand"
 import { useDocumentTitle } from "../lib/useDocumentTitle"
+import { useSignups } from "../lib/useSignups"
 import { useSession } from "../session/context"
 
 export default function Landing() {
   useDocumentTitle()
   const signedIn = useSession().status === "signedIn"
-  const start = signedIn ? "/app" : "/signup"
+  const { signups } = useSignups()
+  const closed = signups === "closed"
+  const start = signedIn
+    ? { to: "/app", label: "Test my strategy" }
+    : closed
+      ? { to: "/demo", label: "See the demo" }
+      : { to: "/signup", label: "Test my strategy" }
 
   return (
     <>
@@ -29,7 +36,7 @@ export default function Landing() {
       <main id="main" tabIndex={-1} className="outline-none">
         {brand.inDevelopment && (
           <p className="bg-brand-tint px-5 py-2.5 text-center text-sm font-medium text-brand">
-            In development: prop firm rule testing is not live yet. Results on this page are samples.
+            In development. Examples on this page are sample data, not real results.
           </p>
         )}
         <Hero start={start} />
@@ -42,8 +49,8 @@ export default function Landing() {
         <section className="on-navy bg-navy py-16 text-white lg:py-24">
           <div className="container-page flex flex-col items-start gap-8 lg:flex-row lg:items-center lg:justify-between">
             <h2 className="h2 max-w-[20ch]">Know what breaks your strategy before you buy the next evaluation.</h2>
-            <Link to={start} className="btn-primary min-h-14 px-8 text-lg">
-              Test my strategy
+            <Link to={start.to} className="btn-primary min-h-14 px-8 text-lg">
+              {start.label}
             </Link>
           </div>
         </section>
@@ -53,7 +60,7 @@ export default function Landing() {
   )
 }
 
-function Hero({ start }: { start: string }) {
+function Hero({ start }: { start: { to: string; label: string } }) {
   return (
     <section className="py-12 lg:py-20">
       <div className="container-page grid items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
@@ -64,8 +71,8 @@ function Hero({ start }: { start: string }) {
             drawdown, daily loss and consistency rules.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3">
-            <Link to={start} className="btn-primary min-h-14 px-8 text-lg">
-              Test my strategy
+            <Link to={start.to} className="btn-primary min-h-14 px-8 text-lg">
+              {start.label}
             </Link>
             <a href="#example" className="link inline-flex min-h-11 items-center">
               See an example result

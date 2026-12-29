@@ -10,19 +10,31 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from backend.accounts import delete_account, has_running_test
 from backend.auth import NormalizedEmail, authenticate, create_user, get_current_user, get_user_by_email, verify_password
-from backend.db import get_db
+from backend.db import SessionLocal, get_db
 from backend.mail import send_waitlisted
 from backend.models import Backtest, User
 from backend.pipeline import worker
+from backend.private_use import data_problem
 from backend.rate_limit import login_failures_by_account, login_failures_by_ip, signup_emails, signups_by_ip
 from backend.runs_api import router as runs_router
 from backend.settings import settings
 from backend.web import client_ip, security_headers, start_error_alerts
 
 
+def check_private_use() -> None:
+    """Refuse to start when real data is set up in a way the licence doesn't cover."""
+    if settings.market_data_source != "databento" and not settings.private_use_data:
+        return
+    with SessionLocal() as db:
+        problem = data_problem(db, "databento")
+    if problem:
+        raise RuntimeError(problem)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     start_error_alerts()
+    check_private_use()
     worker.fail_interrupted_runs()
     yield
 
@@ -66,10 +78,14 @@ class UserResponse(BaseModel):
     email: str
     approved: bool
     email_updates: bool  # whether this server sends waitlist emails
+    signups: str
 
 
 def _account(user: User) -> UserResponse:
-    return UserResponse(id=user.id, email=user.email, approved=user.approved, email_updates=settings.email_enabled)
+    return UserResponse(
+        id=user.id, email=user.email, approved=user.approved,
+        email_updates=settings.email_enabled, signups=settings.signup_mode,
+    )
 
 
 def _reject_if_limited(retry_after: int) -> None:
@@ -92,8 +108,16 @@ def health(db: Session = Depends(get_db)):
     return {"status": "ok"}
 
 
+@app.get("/auth/options")
+def auth_options():
+    """Public: what the pages need to know before anyone logs in."""
+    return {"signups": settings.signup_mode}
+
+
 @app.post("/auth/signup", response_model=UserResponse)
 def signup(req: SignupRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+    if settings.signup_mode == "closed":
+        raise HTTPException(status_code=403, detail="Sign-ups are closed.")
     ip = client_ip(request)
     _reject_if_limited(signups_by_ip.retry_after(ip))
     signups_by_ip.record(ip)
@@ -102,7 +126,7 @@ def signup(req: SignupRequest, request: Request, background: BackgroundTasks, db
     if get_user_by_email(db, req.email):
         raise taken
     try:
-        user = create_user(db, req.email, req.password, req.marketing_opt_in, approved=not settings.waitlist)
+        user = create_user(db, req.email, req.password, req.marketing_opt_in, approved=settings.signup_mode != "waitlist")
     except IntegrityError:  # someone signed up with this email a moment ago
         db.rollback()
         raise taken from None

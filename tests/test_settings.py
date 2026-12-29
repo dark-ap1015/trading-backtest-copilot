@@ -49,7 +49,7 @@ def test_safe_production_settings_start():
     ("change", "problem"),
     [
         ({"cors_origins": "http://localhost:5173"}, "CORS_ORIGINS"),
-        ({"market_data_source": "databento"}, "permission"),
+        ({"market_data_source": "databento"}, "blocked"),
     ],
 )
 def test_unsafe_production_settings_are_refused(change, problem):
@@ -68,11 +68,20 @@ def test_licensed_data_is_an_explicit_choice():
     assert Settings(**SAFE | {"market_data_source": "databento", "allow_public_market_data": True})
 
 
-def test_the_waitlist_is_on_online_and_off_in_development():
-    assert Settings(**SAFE).waitlist
-    assert not Settings(**SAFE | {"open_signup": True}).waitlist
-    assert not Settings(environment="development", session_secret="x" * 32).waitlist
-    assert Settings(environment="development", session_secret="x" * 32, open_signup=False).waitlist
+def test_sign_ups_are_closed_online_and_open_in_development_unless_set():
+    assert Settings(**SAFE).signup_mode == "closed"
+    assert Settings(**SAFE | {"signups": "waitlist"}).signup_mode == "waitlist"
+    assert Settings(environment="development", session_secret="x" * 32).signup_mode == "open"
+
+
+REAL = SAFE | {"market_data_source": "databento"}
+
+
+def test_private_use_of_real_data_needs_closed_sign_ups():
+    assert Settings(**REAL | {"private_use_data": True}).private_use_data
+    for mode in ("open", "waitlist"):
+        with pytest.raises(ValidationError, match="SIGNUPS=closed"):
+            Settings(**REAL | {"private_use_data": True, "signups": mode})
 
 
 def test_secure_cookies_only_in_production():

@@ -1,11 +1,11 @@
 import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, type AutoscaleInfo, type UTCTimestamp } from "lightweight-charts"
-import { useEffect, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { useLoad } from "./api"
 import { Alert } from "./fields"
 import { money, signed } from "./format"
 import type { TradeRow } from "./types"
 
-interface Window {
+export interface PriceWindow {
   bar_minutes: number
   bars: { time: number; open: number; high: number; low: number; close: number }[]
   entry_bar: number
@@ -14,8 +14,29 @@ interface Window {
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim()
 
-export default function PriceChart({ runId, trade }: { runId: number; trade: TradeRow }) {
-  const { data, error } = useLoad<Window>(`/runs/${runId}/chart?trade=${trade.number}`)
+/** The demo's charts are saved with it, one window per trade number: each bar is [time, open, high, low, close]. */
+export type SavedWindows = Record<string, Omit<PriceWindow, "bars"> & { bars: number[][] }>
+
+/** The chart for a trade, from the server or, on the demo page, from the saved file. */
+export default function PriceChart({ runId, saved, trade }: { runId: number; saved?: SavedWindows; trade: TradeRow }) {
+  if (!saved) return <Fetched runId={runId} trade={trade} />
+  return <Saved window={saved[String(trade.number)]} trade={trade} />
+}
+
+function Fetched({ runId, trade }: { runId: number; trade: TradeRow }) {
+  const { data, error } = useLoad<PriceWindow>(`/runs/${runId}/chart?trade=${trade.number}`)
+  return <Candles data={data} error={error} trade={trade} />
+}
+
+function Saved({ window, trade }: { window: SavedWindows[string]; trade: TradeRow }) {
+  const data = useMemo(
+    () => ({ ...window, bars: window.bars.map(([time, open, high, low, close]) => ({ time, open, high, low, close })) }),
+    [window],
+  )
+  return <Candles data={data} error={null} trade={trade} synthetic />
+}
+
+function Candles({ data, error, trade, synthetic }: { data: PriceWindow | null; error: string | null; trade: TradeRow; synthetic?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -60,7 +81,10 @@ export default function PriceChart({ runId, trade }: { runId: number; trade: Tra
   const summary = `Trade ${trade.number}: ${trade.direction} ${trade.contracts} at ${money(trade.entry_price).slice(1)} on ${trade.entry_time}, closed at ${money(trade.exit_price).slice(1)} on ${trade.exit_time} (${trade.exit_reason}), ${signed(trade.net)} after costs.`
   return (
     <figure>
-      <figcaption className="mb-2 text-sm tabular-nums">{summary}</figcaption>
+      <figcaption className="mb-2 text-sm tabular-nums">
+        {synthetic && <span className="sample-tag mr-2">Synthetic prices</span>}
+        {summary}
+      </figcaption>
       <Alert message={error} />
       {!error && (
         <div className="relative h-80">

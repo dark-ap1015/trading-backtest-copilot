@@ -24,7 +24,12 @@ def trade_window(source: Source, symbol: str, minutes: int, entry: pd.Timestamp,
     at_entry = bars.loc[bars["ts"] == entry.tz_convert("UTC"), "trading_day"]
     if at_entry.empty:
         raise DataError("We couldn't find this trade's prices.")
-    day = resample_bars(bars[bars["trading_day"] == at_entry.iloc[0]], minutes)
+    return window(bars[bars["trading_day"] == at_entry.iloc[0]], minutes, entry, leave)
+
+
+def window(day_bars: pd.DataFrame, minutes: int, entry: pd.Timestamp, leave: pd.Timestamp) -> dict:
+    """The same, from the 1-minute bars of the trade's day."""
+    day = resample_bars(day_bars, minutes)
     shown = day[(day["end"] > entry - BEFORE) & (day["ts"] <= leave + AFTER)]
     times = _clock(shown["ts"])
 

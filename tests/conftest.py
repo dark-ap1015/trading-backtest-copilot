@@ -15,10 +15,13 @@ os.environ.update(
     CORS_ORIGINS="http://localhost:5173",
     ANTHROPIC_API_KEY="not-a-real-key",
     E2B_API_KEY="not-a-real-key",
-    # Empty, so a developer's .env can't switch on email or the waitlist.
+    # Empty, so a developer's .env can't switch on email, close sign-ups or use real data.
     GMAIL_ADDRESS="",
     GMAIL_APP_PASSWORD="",
-    OPEN_SIGNUP="",
+    SIGNUPS="",
+    PRIVATE_USE_DATA="",
+    ALLOW_PUBLIC_MARKET_DATA="",
+    MARKET_DATA_SOURCE="synthetic",
 )
 
 import pytest  # noqa: E402
